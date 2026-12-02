@@ -94,5 +94,5 @@ cd cse122-LinguaFlow-2T1V
 | STT | Họ và tên | Mã sinh viên | Vai trò trong nhóm | GitHub |
 | :---: | :--- | :---: | :--- | :--- |
 | 1 | **Trịnh Đình Tuấn** | `2551271232` | Nhóm trưởng | [@tdtuan2007](https://github.com/tdtuan2007) |
-| 2 | **Nguyễn Đình Vũ** | `2551271240` | Thành viên | — |
-| 3 | **Nguyễn Hoàng Tùng** | `2551271233` | Thành viên | — |
+| 2 | **Nguyễn Đình Vũ** | `2551271240` | Thành viên | [gegedq](https://github.com/gegedq) |
+| 3 | **Nguyễn Hoàng Tùng** | `2551271233` | Thành viên | [HoangTung24](https://github.com/HoangTung24) |
