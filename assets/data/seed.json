@@ -1,0 +1,751 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "name": "Nguyen Hoang Tung",
+      "email": "sv@linguaflow.edu.vn",
+      "password": "123456",
+      "role": "student",
+      "level": "B1",
+      "streak": 7,
+      "learnedCount": 320,
+      "status": "active",
+      "createdAt": "2026-09-10T08:00:00Z",
+      "updatedAt": "2026-12-10T09:15:00Z"
+    },
+    {
+      "id": 2,
+      "name": "Le Thi Minh Chau",
+      "email": "chau.ltm@sv.edu.vn",
+      "password": "123456",
+      "role": "student",
+      "level": "A2",
+      "streak": 4,
+      "learnedCount": 145,
+      "status": "active",
+      "createdAt": "2026-09-12T08:30:00Z",
+      "updatedAt": "2026-12-11T14:20:00Z"
+    },
+    {
+      "id": 3,
+      "name": "Pham Quoc Dat",
+      "email": "dat.pq@sv.edu.vn",
+      "password": "123456",
+      "role": "student",
+      "level": "B2",
+      "streak": 15,
+      "learnedCount": 490,
+      "status": "active",
+      "createdAt": "2026-09-14T09:00:00Z",
+      "updatedAt": "2026-12-12T07:45:00Z"
+    },
+    {
+      "id": 4,
+      "name": "Hoang Gia Huy",
+      "email": "locked@linguaflow.edu.vn",
+      "password": "123456",
+      "role": "student",
+      "level": "A2",
+      "streak": 0,
+      "learnedCount": 45,
+      "status": "disabled",
+      "createdAt": "2026-09-15T10:15:00Z",
+      "updatedAt": "2026-12-09T20:10:00Z"
+    },
+    {
+      "id": 5,
+      "name": "Nguyen Dinh Vu",
+      "email": "gv@linguaflow.edu.vn",
+      "password": "123456",
+      "role": "teacher",
+      "level": "C1",
+      "streak": 0,
+      "learnedCount": 0,
+      "status": "active",
+      "createdAt": "2026-09-01T07:30:00Z",
+      "updatedAt": "2026-12-12T08:00:00Z"
+    },
+    {
+      "id": 6,
+      "name": "Trinh Dinh Tuan",
+      "email": "admin@linguaflow.edu.vn",
+      "password": "123456",
+      "role": "admin",
+      "level": "C2",
+      "streak": 0,
+      "learnedCount": 0,
+      "status": "active",
+      "createdAt": "2026-08-25T07:00:00Z",
+      "updatedAt": "2026-12-01T10:00:00Z"
+    }
+  ],
+  "topics": [
+    {
+      "id": 1,
+      "name": "Gia đình",
+      "level": "A2",
+      "description": "Từ vựng và hội thoại cơ bản về các thành viên và sinh hoạt gia đình.",
+      "status": "active",
+      "createdAt": "2026-09-18T08:00:00Z",
+      "updatedAt": "2026-10-01T08:00:00Z"
+    },
+    {
+      "id": 2,
+      "name": "Công việc",
+      "level": "B1",
+      "description": "Giao tiếp nơi công sở, phỏng vấn tuyển dụng và làm việc nhóm.",
+      "status": "active",
+      "createdAt": "2026-09-19T08:30:00Z",
+      "updatedAt": "2026-10-02T08:30:00Z"
+    },
+    {
+      "id": 3,
+      "name": "Du lịch",
+      "level": "B1",
+      "description": "Tình huống thực tế tại sân bay, khách sạn và hỏi đường.",
+      "status": "active",
+      "createdAt": "2026-09-20T09:00:00Z",
+      "updatedAt": "2026-10-03T09:00:00Z"
+    },
+    {
+      "id": 4,
+      "name": "Công nghệ",
+      "level": "B2",
+      "description": "Thuật ngữ công nghệ thông tin, internet và chuyển đổi số.",
+      "status": "active",
+      "createdAt": "2026-09-21T09:30:00Z",
+      "updatedAt": "2026-10-04T09:30:00Z"
+    },
+    {
+      "id": 5,
+      "name": "Sức khỏe",
+      "level": "A2",
+      "description": "Thói quen sống lành mạnh, dinh dưỡng và giao tiếp tại phòng khám.",
+      "status": "active",
+      "createdAt": "2026-09-22T10:00:00Z",
+      "updatedAt": "2026-10-05T10:00:00Z"
+    },
+    {
+      "id": 6,
+      "name": "Giáo dục & Học thuật",
+      "level": "B2",
+      "description": "Kỹ năng thuyết trình, viết luận và trao đổi học thuật ở đại học.",
+      "status": "active",
+      "createdAt": "2026-09-23T10:30:00Z",
+      "updatedAt": "2026-10-06T10:30:00Z"
+    }
+  ],
+  "vocabSets": [
+    {
+      "id": 1,
+      "topicId": 1,
+      "title": "Từ vựng về gia đình",
+      "level": "A2",
+      "cardCount": 12,
+      "status": "published",
+      "createdAt": "2026-09-25T08:00:00Z",
+      "updatedAt": "2026-11-01T08:00:00Z"
+    },
+    {
+      "id": 2,
+      "topicId": 2,
+      "title": "Từ vựng phỏng vấn & văn phòng",
+      "level": "B1",
+      "cardCount": 15,
+      "status": "published",
+      "createdAt": "2026-09-26T08:30:00Z",
+      "updatedAt": "2026-11-02T08:30:00Z"
+    },
+    {
+      "id": 3,
+      "topicId": 3,
+      "title": "Giao tiếp tại sân bay",
+      "level": "B1",
+      "cardCount": 10,
+      "status": "published",
+      "createdAt": "2026-09-27T09:00:00Z",
+      "updatedAt": "2026-11-03T09:00:00Z"
+    },
+    {
+      "id": 4,
+      "topicId": 4,
+      "title": "Thuật ngữ Công nghệ hàng ngày",
+      "level": "B2",
+      "cardCount": 14,
+      "status": "published",
+      "createdAt": "2026-09-28T09:30:00Z",
+      "updatedAt": "2026-11-04T09:30:00Z"
+    },
+    {
+      "id": 5,
+      "topicId": 5,
+      "title": "Lối sống lành mạnh & dinh dưỡng",
+      "level": "A2",
+      "cardCount": 10,
+      "status": "published",
+      "createdAt": "2026-09-29T10:00:00Z",
+      "updatedAt": "2026-11-05T10:00:00Z"
+    },
+    {
+      "id": 6,
+      "topicId": 6,
+      "title": "Từ vựng học thuật viết luận",
+      "level": "B2",
+      "cardCount": 16,
+      "status": "draft",
+      "createdAt": "2026-09-30T10:30:00Z",
+      "updatedAt": "2026-11-06T10:30:00Z"
+    }
+  ],
+  "flashcards": [
+    {
+      "id": 1,
+      "setId": 1,
+      "word": "sibling",
+      "meaning": "anh chị em ruột",
+      "ipa": "/ˈsɪb.lɪŋ/",
+      "partOfSpeech": "noun",
+      "example": "My sibling lives abroad.",
+      "remembered": true,
+      "status": "active",
+      "createdAt": "2026-09-25T08:10:00Z",
+      "updatedAt": "2026-12-01T08:10:00Z"
+    },
+    {
+      "id": 2,
+      "setId": 1,
+      "word": "extended family",
+      "meaning": "đại gia đình (nhiều thế hệ)",
+      "ipa": "/ɪkˌsten.dɪd ˈfæm.ə.li/",
+      "partOfSpeech": "noun",
+      "example": "We gather with our extended family every Lunar New Year.",
+      "remembered": false,
+      "status": "active",
+      "createdAt": "2026-09-25T08:15:00Z",
+      "updatedAt": "2026-12-02T08:15:00Z"
+    },
+    {
+      "id": 3,
+      "setId": 2,
+      "word": "deadline",
+      "meaning": "hạn chót hoàn thành",
+      "ipa": "/ˈded.laɪn/",
+      "partOfSpeech": "noun",
+      "example": "Our team worked hard to meet the Friday deadline.",
+      "remembered": true,
+      "status": "active",
+      "createdAt": "2026-09-26T08:40:00Z",
+      "updatedAt": "2026-12-03T08:40:00Z"
+    },
+    {
+      "id": 4,
+      "setId": 2,
+      "word": "collaborate",
+      "meaning": "hợp tác, phối hợp làm việc",
+      "ipa": "/kəˈlæb.ə.reɪt/",
+      "partOfSpeech": "verb",
+      "example": "Students collaborate closely to build the frontend prototype.",
+      "remembered": false,
+      "status": "active",
+      "createdAt": "2026-09-26T08:45:00Z",
+      "updatedAt": "2026-12-04T08:45:00Z"
+    },
+    {
+      "id": 5,
+      "setId": 3,
+      "word": "boarding pass",
+      "meaning": "thẻ lên máy bay",
+      "ipa": "/ˈbɔː.dɪŋ pɑːs/",
+      "partOfSpeech": "noun",
+      "example": "Please keep your passport and boarding pass ready at the gate.",
+      "remembered": true,
+      "status": "active",
+      "createdAt": "2026-09-27T09:10:00Z",
+      "updatedAt": "2026-12-05T09:10:00Z"
+    },
+    {
+      "id": 6,
+      "setId": 4,
+      "word": "interface",
+      "meaning": "giao diện tương tác",
+      "ipa": "/ˈɪn.tə.feɪs/",
+      "partOfSpeech": "noun",
+      "example": "LinguaFlow provides an intuitive user interface for learners.",
+      "remembered": true,
+      "status": "active",
+      "createdAt": "2026-09-28T09:40:00Z",
+      "updatedAt": "2026-12-06T09:40:00Z"
+    },
+    {
+      "id": 7,
+      "setId": 5,
+      "word": "nutritious",
+      "meaning": "giàu dinh dưỡng",
+      "ipa": "/njuˈtrɪʃ.əs/",
+      "partOfSpeech": "adjective",
+      "example": "Eating a nutritious breakfast helps you stay focused in class.",
+      "remembered": false,
+      "status": "active",
+      "createdAt": "2026-09-29T10:10:00Z",
+      "updatedAt": "2026-12-07T10:10:00Z"
+    },
+    {
+      "id": 8,
+      "setId": 6,
+      "word": "accomplish",
+      "meaning": "hoàn thành, đạt được",
+      "ipa": "/əˈkʌm.plɪʃ/",
+      "partOfSpeech": "verb",
+      "example": "She accomplished her goal of passing IELTS.",
+      "remembered": false,
+      "status": "active",
+      "createdAt": "2026-09-30T10:40:00Z",
+      "updatedAt": "2026-12-08T10:40:00Z"
+    }
+  ],
+  "listeningLessons": [
+    {
+      "id": 1,
+      "topicId": 3,
+      "title": "Đoạn hội thoại ở sân bay",
+      "level": "B1",
+      "audioUrl": "assets/audio/lesson1.mp3",
+      "durationSec": 95,
+      "transcript": "Good morning. May I see your passport and ticket? Would you prefer a window seat or an aisle seat?",
+      "blanks": ["passport", "window", "aisle"],
+      "questions": [1, 2, 3],
+      "status": "published",
+      "createdAt": "2026-10-05T08:00:00Z",
+      "updatedAt": "2026-11-10T08:00:00Z"
+    },
+    {
+      "id": 2,
+      "topicId": 2,
+      "title": "Cuộc họp phân công nhiệm vụ đầu tuần",
+      "level": "B1",
+      "audioUrl": "assets/audio/lesson2.mp3",
+      "durationSec": 120,
+      "transcript": "Let's review our weekly sprint. Please update your progress on the board before Thursday afternoon.",
+      "blanks": ["weekly", "progress", "Thursday"],
+      "questions": [1, 2, 3],
+      "status": "published",
+      "createdAt": "2026-10-08T09:00:00Z",
+      "updatedAt": "2026-11-11T09:00:00Z"
+    },
+    {
+      "id": 3,
+      "topicId": 1,
+      "title": "Kỳ nghỉ cuối tuần cùng gia đình",
+      "level": "A2",
+      "audioUrl": "assets/audio/lesson3.mp3",
+      "durationSec": 80,
+      "transcript": "Last weekend, my parents and my younger sibling drove to the beach and stayed for two nights.",
+      "blanks": ["weekend", "sibling", "beach"],
+      "questions": [1, 2],
+      "status": "published",
+      "createdAt": "2026-10-12T10:00:00Z",
+      "updatedAt": "2026-11-12T10:00:00Z"
+    },
+    {
+      "id": 4,
+      "topicId": 4,
+      "title": "Phương pháp học từ vựng lặp lại ngắt quãng",
+      "level": "B2",
+      "audioUrl": "assets/audio/lesson4.mp3",
+      "durationSec": 145,
+      "transcript": "Spaced repetition helps language learners retain new vocabulary much longer than cramming before an exam.",
+      "blanks": ["repetition", "retain", "cramming"],
+      "questions": [1, 2, 3],
+      "status": "published",
+      "createdAt": "2026-10-15T14:00:00Z",
+      "updatedAt": "2026-11-14T14:00:00Z"
+    },
+    {
+      "id": 5,
+      "topicId": 5,
+      "title": "Thói quen giữ gìn sức khỏe mùa thi",
+      "level": "A2",
+      "audioUrl": "assets/audio/lesson5.mp3",
+      "durationSec": 90,
+      "transcript": "Remember to drink enough water, sleep at least seven hours, and take short breaks while studying.",
+      "blanks": ["water", "seven", "breaks"],
+      "questions": [1, 2],
+      "status": "published",
+      "createdAt": "2026-10-18T15:00:00Z",
+      "updatedAt": "2026-11-15T15:00:00Z"
+    },
+    {
+      "id": 6,
+      "topicId": 6,
+      "title": "Mẹo trình bày bài thuyết trình tiếng Anh tự tin",
+      "level": "B2",
+      "audioUrl": "assets/audio/lesson6.mp3",
+      "durationSec": 160,
+      "transcript": "Maintain eye contact with your audience, structure your slides clearly, and pause briefly between key points.",
+      "blanks": ["contact", "structure", "pause"],
+      "questions": [1, 2, 3],
+      "status": "draft",
+      "createdAt": "2026-10-22T16:00:00Z",
+      "updatedAt": "2026-11-18T16:00:00Z"
+    }
+  ],
+  "quizzes": [
+    {
+      "id": 1,
+      "topicId": 2,
+      "title": "Ôn thì hiện tại hoàn thành",
+      "level": "B1",
+      "durationMinutes": 10,
+      "status": "published",
+      "questions": [
+        {
+          "id": 1,
+          "question": "She ___ to London twice.",
+          "options": ["has been", "have been", "is", "was"],
+          "answer": 0,
+          "explanation": "Chủ ngữ số ít 'She' dùng 'has been' cho trải nghiệm ở thì hiện tại hoàn thành."
+        },
+        {
+          "id": 2,
+          "question": "We ___ on this project since October.",
+          "options": ["work", "have worked", "worked", "are working"],
+          "answer": 1,
+          "explanation": "Dấu hiệu 'since + mốc thời gian' đi với thì hiện tại hoàn thành: have worked."
+        }
+      ],
+      "createdAt": "2026-10-25T08:00:00Z",
+      "updatedAt": "2026-11-20T08:00:00Z"
+    },
+    {
+      "id": 2,
+      "topicId": 1,
+      "title": "Trắc nghiệm từ vựng Gia đình",
+      "level": "A2",
+      "durationMinutes": 5,
+      "status": "published",
+      "questions": [
+        {
+          "id": 1,
+          "question": "Your mother's brother is your ___.",
+          "options": ["cousin", "uncle", "nephew", "sibling"],
+          "answer": 1,
+          "explanation": "Anh hoặc em trai của mẹ được gọi là 'uncle' (cậu)."
+        },
+        {
+          "id": 2,
+          "question": "A brother or sister is called a ___.",
+          "options": ["sibling", "relative", "neighbor", "partner"],
+          "answer": 0,
+          "explanation": "'Sibling' là danh từ chung chỉ anh, chị hoặc em ruột."
+        }
+      ],
+      "createdAt": "2026-10-27T09:00:00Z",
+      "updatedAt": "2026-11-21T09:00:00Z"
+    },
+    {
+      "id": 3,
+      "topicId": 3,
+      "title": "Tiếng Anh giao tiếp Sân bay",
+      "level": "B1",
+      "durationMinutes": 10,
+      "status": "published",
+      "questions": [
+        {
+          "id": 1,
+          "question": "Where do you pick up your suitcases after landing?",
+          "options": ["Check-in desk", "Baggage claim", "Boarding gate", "Duty-free"],
+          "answer": 1,
+          "explanation": "'Baggage claim' là khu vực nhận hành lý ký gửi sau khi hạ cánh."
+        }
+      ],
+      "createdAt": "2026-10-29T10:00:00Z",
+      "updatedAt": "2026-11-22T10:00:00Z"
+    },
+    {
+      "id": 4,
+      "topicId": 4,
+      "title": "Câu điều kiện loại 1 & 2",
+      "level": "B2",
+      "durationMinutes": 15,
+      "status": "published",
+      "questions": [
+        {
+          "id": 1,
+          "question": "If I ___ more time, I would learn a third language.",
+          "options": ["have", "had", "will have", "am having"],
+          "answer": 1,
+          "explanation": "Câu điều kiện loại 2 diễn tả giả định không có thật ở hiện tại: If + V2/ed, S + would + V."
+        }
+      ],
+      "createdAt": "2026-11-01T11:00:00Z",
+      "updatedAt": "2026-11-23T11:00:00Z"
+    },
+    {
+      "id": 5,
+      "topicId": 5,
+      "title": "Giới từ chỉ thời gian (in / on / at)",
+      "level": "A2",
+      "durationMinutes": 8,
+      "status": "published",
+      "questions": [
+        {
+          "id": 1,
+          "question": "The English club meets ___ 7:00 PM every Friday.",
+          "options": ["in", "on", "at", "by"],
+          "answer": 2,
+          "explanation": "Trước giờ cụ thể (7:00 PM) luôn dùng giới từ 'at'."
+        }
+      ],
+      "createdAt": "2026-11-03T13:00:00Z",
+      "updatedAt": "2026-11-24T13:00:00Z"
+    }
+  ],
+  "quizResults": [
+    {
+      "id": 1,
+      "quizId": 1,
+      "studentId": 1,
+      "score": 10,
+      "correctCount": 2,
+      "totalQuestions": 2,
+      "timeSpentSec": 140,
+      "status": "completed",
+      "completedAt": "2026-11-15T19:30:00Z",
+      "createdAt": "2026-11-15T19:30:00Z"
+    },
+    {
+      "id": 2,
+      "quizId": 2,
+      "studentId": 2,
+      "score": 10,
+      "correctCount": 2,
+      "totalQuestions": 2,
+      "timeSpentSec": 65,
+      "status": "completed",
+      "completedAt": "2026-11-16T20:10:00Z",
+      "createdAt": "2026-11-16T20:10:00Z"
+    },
+    {
+      "id": 3,
+      "quizId": 3,
+      "studentId": 1,
+      "score": 8.5,
+      "correctCount": 1,
+      "totalQuestions": 1,
+      "timeSpentSec": 90,
+      "status": "completed",
+      "completedAt": "2026-11-18T08:40:00Z",
+      "createdAt": "2026-11-18T08:40:00Z"
+    },
+    {
+      "id": 4,
+      "quizId": 4,
+      "studentId": 3,
+      "score": 9.5,
+      "correctCount": 1,
+      "totalQuestions": 1,
+      "timeSpentSec": 115,
+      "status": "completed",
+      "completedAt": "2026-11-20T21:00:00Z",
+      "createdAt": "2026-11-20T21:00:00Z"
+    },
+    {
+      "id": 5,
+      "quizId": 5,
+      "studentId": 2,
+      "score": 7.0,
+      "correctCount": 1,
+      "totalQuestions": 1,
+      "timeSpentSec": 60,
+      "status": "completed",
+      "completedAt": "2026-11-22T16:15:00Z",
+      "createdAt": "2026-11-22T16:15:00Z"
+    }
+  ],
+  "assignments": [
+    {
+      "id": 1,
+      "title": "Viết đoạn văn 120 từ giới thiệu bản thân bằng Tiếng Anh",
+      "type": "writing",
+      "teacherId": 5,
+      "topicId": 1,
+      "level": "A2",
+      "dueDate": "2026-12-18T23:59:00Z",
+      "status": "open",
+      "createdAt": "2026-12-01T08:00:00Z",
+      "updatedAt": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": 2,
+      "title": "Ghi âm 1 phút nói về công việc mơ ước của bạn",
+      "type": "speaking",
+      "teacherId": 5,
+      "topicId": 2,
+      "level": "B1",
+      "dueDate": "2026-12-20T23:59:00Z",
+      "status": "open",
+      "createdAt": "2026-12-02T09:00:00Z",
+      "updatedAt": "2026-12-02T09:00:00Z"
+    },
+    {
+      "id": 3,
+      "title": "Ôn tập bộ 15 từ vựng Sân bay và đặt 5 câu ví dụ",
+      "type": "vocab",
+      "teacherId": 5,
+      "topicId": 3,
+      "level": "B1",
+      "dueDate": "2026-12-22T23:59:00Z",
+      "status": "open",
+      "createdAt": "2026-12-03T10:00:00Z",
+      "updatedAt": "2026-12-03T10:00:00Z"
+    },
+    {
+      "id": 4,
+      "title": "Viết email xin thực tập gửi nhà tuyển dụng",
+      "type": "writing",
+      "teacherId": 5,
+      "topicId": 2,
+      "level": "B2",
+      "dueDate": "2026-12-25T23:59:00Z",
+      "status": "open",
+      "createdAt": "2026-12-04T11:00:00Z",
+      "updatedAt": "2026-12-04T11:00:00Z"
+    },
+    {
+      "id": 5,
+      "title": "Ghi âm đọc đoạn hội thoại đặt phòng khách sạn",
+      "type": "speaking",
+      "teacherId": 5,
+      "topicId": 3,
+      "level": "A2",
+      "dueDate": "2026-12-10T23:59:00Z",
+      "status": "closed",
+      "createdAt": "2026-11-25T08:00:00Z",
+      "updatedAt": "2026-12-11T00:00:00Z"
+    }
+  ],
+  "submissions": [
+    {
+      "id": 1,
+      "assignmentId": 1,
+      "studentId": 1,
+      "content": "Hello everyone, my name is Tung. I am a second-year IT student and I practice English every evening.",
+      "audioUrl": "",
+      "score": 8.5,
+      "feedback": "Bố cục rõ ràng, dùng từ tự nhiên. Cần mở rộng thêm 2-3 câu về sở thích cá nhân.",
+      "status": "graded",
+      "submittedAt": "2026-12-05T20:00:00Z",
+      "gradedAt": "2026-12-06T09:30:00Z",
+      "createdAt": "2026-12-05T20:00:00Z"
+    },
+    {
+      "id": 2,
+      "assignmentId": 1,
+      "studentId": 2,
+      "content": "My name is Chau. I live in Hanoi with my family. I want to improve my listening skill this semester.",
+      "audioUrl": "",
+      "score": null,
+      "feedback": "",
+      "status": "pending",
+      "submittedAt": "2026-12-07T21:15:00Z",
+      "gradedAt": null,
+      "createdAt": "2026-12-07T21:15:00Z"
+    },
+    {
+      "id": 3,
+      "assignmentId": 2,
+      "studentId": 1,
+      "content": "Bài nói về mục tiêu trở thành lập trình viên Frontend.",
+      "audioUrl": "assets/audio/sub-sv1-dreamjob.mp3",
+      "score": null,
+      "feedback": "",
+      "status": "pending",
+      "submittedAt": "2026-12-08T10:20:00Z",
+      "gradedAt": null,
+      "createdAt": "2026-12-08T10:20:00Z"
+    },
+    {
+      "id": 4,
+      "assignmentId": 2,
+      "studentId": 3,
+      "content": "Bài nói về vị trí Kỹ sư AI trong doanh nghiệp quốc tế.",
+      "audioUrl": "assets/audio/sub-sv3-dreamjob.mp3",
+      "score": 9.0,
+      "feedback": "Phát âm rõ, ngữ điệu tốt, chú ý âm cuối /s/ ở một vài danh từ số nhiều.",
+      "status": "graded",
+      "submittedAt": "2026-12-06T18:45:00Z",
+      "gradedAt": "2026-12-07T08:15:00Z",
+      "createdAt": "2026-12-06T18:45:00Z"
+    },
+    {
+      "id": 5,
+      "assignmentId": 5,
+      "studentId": 2,
+      "content": "Ghi âm hội thoại đặt phòng khách sạn 2 đêm.",
+      "audioUrl": "assets/audio/sub-sv2-hotel.mp3",
+      "score": 7.5,
+      "feedback": "Đọc đúng ý nhưng tốc độ hơi nhanh, cần ngắt nghỉ ở dấu câu.",
+      "status": "graded",
+      "submittedAt": "2026-12-05T14:00:00Z",
+      "gradedAt": "2026-12-06T10:00:00Z",
+      "createdAt": "2026-12-05T14:00:00Z"
+    }
+  ],
+  "progressLogs": [
+    {
+      "id": 1,
+      "studentId": 1,
+      "activityType": "flashcard",
+      "targetId": 1,
+      "durationMinutes": 15,
+      "score": null,
+      "status": "completed",
+      "loggedAt": "2026-12-04T20:00:00Z",
+      "createdAt": "2026-12-04T20:00:00Z"
+    },
+    {
+      "id": 2,
+      "studentId": 1,
+      "activityType": "listening",
+      "targetId": 1,
+      "durationMinutes": 20,
+      "score": 9.0,
+      "status": "completed",
+      "loggedAt": "2026-12-05T20:30:00Z",
+      "createdAt": "2026-12-05T20:30:00Z"
+    },
+    {
+      "id": 3,
+      "studentId": 2,
+      "activityType": "quiz",
+      "targetId": 2,
+      "durationMinutes": 8,
+      "score": 10,
+      "status": "completed",
+      "loggedAt": "2026-12-06T19:00:00Z",
+      "createdAt": "2026-12-06T19:00:00Z"
+    },
+    {
+      "id": 4,
+      "studentId": 3,
+      "activityType": "flashcard",
+      "targetId": 4,
+      "durationMinutes": 25,
+      "score": null,
+      "status": "completed",
+      "loggedAt": "2026-12-07T21:00:00Z",
+      "createdAt": "2026-12-07T21:00:00Z"
+    },
+    {
+      "id": 5,
+      "studentId": 1,
+      "activityType": "quiz",
+      "targetId": 3,
+      "durationMinutes": 10,
+      "score": 8.5,
+      "status": "completed",
+      "loggedAt": "2026-12-08T08:45:00Z",
+      "createdAt": "2026-12-08T08:45:00Z"
+    }
+  ]
+}
