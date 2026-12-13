@@ -1,0 +1,3 @@
+# LinguaFlow - Nhóm 2T1V (CSE122-67ANM01)
+# Dán link Figma/Canva (đã mở quyền Anyone with the link -> Can view) vào dòng dưới sau khi hoàn thành TASK-02:
+FIGMA_URL=TBD
