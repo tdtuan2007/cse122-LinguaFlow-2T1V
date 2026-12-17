@@ -32,8 +32,8 @@
 | :-: | :--- | :--- | :--- | :--- | :-: | :--- |
 | 17 | `pages/login.html` | Đăng nhập phân luồng 3 vai trò, chặn tài khoản khóa | SV2 — Nguyễn Đình Vũ | `feature/SV2` | Figma: Xong / Code: Chưa làm | `SV2-06-login.mp4` |
 | 18 | `pages/forgot-password.html` | Quên mật khẩu & khôi phục mô phỏng | SV2 — Nguyễn Đình Vũ | `feature/SV2` | Figma: Xong / Code: Chưa làm | `SV2-07-forgot-password.mp4` |
-| 19 | `pages/profile.html` | Xem & cập nhật hồ sơ cá nhân, đổi mật khẩu | SV3 — Trịnh Đình Tuấn | `feature/SV3` | Figma: Xong / Code: Chưa làm | `SV3-04-profile.mp4` |
-| 20 | `pages/settings.html` | Cài đặt Sáng/Tối, âm thanh, mục tiêu học | SV3 — Trịnh Đình Tuấn | `feature/SV3` | Figma: Xong / Code: Chưa làm | `SV3-05-settings.mp4` |
-| 21 | `pages/notifications.html` | Thông báo bài giao, điểm chấm, nhắc Streak | SV3 — Trịnh Đình Tuấn | `feature/SV3` | Figma: Xong / Code: Chưa làm | `SV3-06-notifications.mp4` |
-| 22 | `pages/403.html` | Trang báo lỗi không có quyền truy cập | SV3 — Trịnh Đình Tuấn | `feature/SV3` | Figma: Xong / Code: Chưa làm | `SV3-07-403.mp4` |
-| 23 | `pages/404.html` | Trang báo lỗi không tìm thấy đường dẫn | SV3 — Trịnh Đình Tuấn | `feature/SV3` | Figma: Xong / Code: Chưa làm | `SV3-08-404.mp4` |
+| 19 | `pages/profile.html` | Xem & cập nhật hồ sơ cá nhân, đổi mật khẩu | SV3 — Trịnh Đình Tuấn | `feature/SV3` | Figma: Xong / Code: Xong | `SV3-04-profile.mp4` |
+| 20 | `pages/settings.html` | Cài đặt Sáng/Tối, âm thanh, mục tiêu học | SV3 — Trịnh Đình Tuấn | `feature/SV3` | Figma: Xong / Code: Xong | `SV3-05-settings.mp4` |
+| 21 | `pages/notifications.html` | Thông báo bài giao, điểm chấm, nhắc Streak | SV3 — Trịnh Đình Tuấn | `feature/SV3` | Figma: Xong / Code: Xong | `SV3-06-notifications.mp4` |
+| 22 | `pages/403.html` | Trang báo lỗi không có quyền truy cập | SV3 — Trịnh Đình Tuấn | `feature/SV3` | Figma: Xong / Code: Xong | `SV3-07-403.mp4` |
+| 23 | `pages/404.html` | Trang báo lỗi không tìm thấy đường dẫn | SV3 — Trịnh Đình Tuấn | `feature/SV3` | Figma: Xong / Code: Xong | `SV3-08-404.mp4` |
