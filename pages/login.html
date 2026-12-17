@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đăng nhập — LinguaFlow</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+</head>
+<body>
+  <div class="auth-shell">
+    <!-- Left Brand Hero -->
+    <aside class="auth-hero" aria-label="Giới thiệu LinguaFlow">
+      <div class="flex items-center justify-between gap-3">
+        <a class="sidebar-brand" style="border:none;padding:0;height:auto;color:#ffffff;" href="../index.html">
+          <span class="brand-mark" style="background:rgba(255,255,255,0.16);border:1px solid rgba(94,234,212,0.4);">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          </span>
+          <span style="color:#ffffff;">LinguaFlow</span>
+        </a>
+        <a class="btn btn-sm" style="background:rgba(255,255,255,0.12);color:#ffffff;border:1px solid rgba(255,255,255,0.22);" href="../index.html">
+          ← Trang chủ
+        </a>
+      </div>
+
+      <div style="max-width:480px;margin:32px 0;">
+        <span class="badge" style="background:rgba(94,234,212,0.18);color:#99f6e4;margin-bottom:14px;">
+          HỆ THỐNG HỌC TIẾNG ANH ĐẠI HỌC · BTL-07
+        </span>
+        <h1 class="text-h1" style="color:#ffffff;margin-bottom:14px;">
+          Chào mừng trở lại với LinguaFlow
+        </h1>
+        <p style="color:#ccfbf1;font-size:15px;line-height:1.65;margin-bottom:24px;">
+          Đăng nhập để tiếp tục luyện Flashcard 2 mặt kèm IPA, luyện nghe chủ động có Transcript, làm Quiz chấm điểm tức thì hoặc quản lý lớp học Giảng viên.
+        </p>
+
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div style="background:rgba(255,255,255,0.1);border:1px solid rgba(94,234,212,0.22);border-radius:12px;padding:12px 16px;font-size:13.5px;color:#f0fdfa;">
+            ✓ &nbsp;Phân luồng tự động theo vai trò: <strong>Sinh viên · Giảng viên · Quản trị viên</strong>
+          </div>
+          <div style="background:rgba(255,255,255,0.1);border:1px solid rgba(94,234,212,0.22);border-radius:12px;padding:12px 16px;font-size:13.5px;color:#f0fdfa;">
+            ✓ &nbsp;Kiểm tra trạng thái tài khoản &amp; chặn đăng nhập tài khoản bị khóa (<code>disabled</code>)
+          </div>
+          <div style="background:rgba(255,255,255,0.1);border:1px solid rgba(94,234,212,0.22);border-radius:12px;padding:12px 16px;font-size:13.5px;color:#f0fdfa;">
+            ✓ &nbsp;Đồng bộ dữ liệu thực qua <strong>JSON Server</strong> &amp; <strong>LocalStorage fallback</strong>
+          </div>
+        </div>
+      </div>
+
+      <div style="font-size:12.5px;color:#99f6e4;">
+        © 2026 LinguaFlow · Nhóm 2T1V — Lớp CSE122-67ANM01
+      </div>
+    </aside>
+
+    <!-- Right Form Panel -->
+    <main class="auth-form-panel">
+      <div class="auth-card">
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-h2" style="margin-bottom:4px;">Đăng nhập hệ thống</h2>
+            <p class="text-caption">Nhập email và mật khẩu để vào không gian làm việc.</p>
+          </div>
+          <button type="button" class="icon-btn" id="auth-theme-toggle" title="Đổi giao diện Sáng / Tối" aria-label="Đổi giao diện Sáng / Tối"></button>
+        </div>
+
+        <!-- Alert Area (Error / Disabled / Info) -->
+        <div id="login-alert" class="hidden" role="alert"></div>
+
+        <form id="login-form" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="login-email">
+              Email tài khoản <span style="color:var(--color-danger);">*</span>
+            </label>
+            <input
+              class="form-control"
+              id="login-email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              placeholder="vd: gv@linguaflow.edu.vn"
+              required
+            />
+            <div class="form-error hidden" id="err-login-email"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="login-password">
+              Mật khẩu <span style="color:var(--color-danger);">*</span>
+            </label>
+            <div style="position:relative;">
+              <input
+                class="form-control"
+                id="login-password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                placeholder="Nhập mật khẩu (tối thiểu 6 ký tự)"
+                style="padding-right:68px;"
+                required
+              />
+              <button
+                type="button"
+                id="toggle-password-btn"
+                class="btn btn-ghost btn-sm"
+                style="position:absolute;right:4px;top:50%;transform:translateY(-50%);min-height:34px;padding:0 10px;font-size:12px;"
+                aria-label="Hiện hoặc ẩn mật khẩu"
+              >
+                Hiện
+              </button>
+            </div>
+            <div class="form-error hidden" id="err-login-password"></div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 mb-4" style="flex-wrap:wrap;">
+            <label class="flex items-center gap-2" style="font-size:13px;color:var(--color-text-secondary);cursor:pointer;">
+              <input type="checkbox" id="login-remember" checked />
+              <span>Ghi nhớ đăng nhập</span>
+            </label>
+            <a href="forgot-password.html" style="font-size:13px;font-weight:700;color:var(--color-primary);">
+              Quên mật khẩu?
+            </a>
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="btn-login-submit" style="width:100%;">
+            Đăng nhập vào LinguaFlow
+          </button>
+        </form>
+
+        <!-- Quick Demo Login Panel -->
+        <section
+          aria-label="Tài khoản Demo nhanh"
+          style="margin-top:22px;padding:14px;border-radius:var(--radius-md);background:var(--color-surface-subtle);border:1px solid var(--color-border);"
+        >
+          <div style="font-size:12px;font-weight:700;color:var(--color-text-muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.03em;">
+            Tài khoản Demo nhanh (Mật khẩu: 123456)
+          </div>
+          <div class="flex gap-2" style="flex-wrap:wrap;">
+            <button type="button" class="chip" data-demo-email="sv@linguaflow.edu.vn" data-demo-role="student">
+              Sinh viên (SV)
+            </button>
+            <button type="button" class="chip active" data-demo-email="gv@linguaflow.edu.vn" data-demo-role="teacher">
+              Giảng viên (GV)
+            </button>
+            <button type="button" class="chip" data-demo-email="admin@linguaflow.edu.vn" data-demo-role="admin">
+              Quản trị (Admin)
+            </button>
+            <button
+              type="button"
+              class="chip"
+              data-demo-email="locked@linguaflow.edu.vn"
+              data-demo-role="locked"
+              style="border-color:var(--color-danger);color:var(--color-danger);"
+            >
+              Thử tài khoản khóa
+            </button>
+          </div>
+        </section>
+
+        <p style="margin-top:20px;text-align:center;font-size:13.5px;color:var(--color-text-muted);">
+          Chưa có tài khoản?
+          <a href="register.html" style="font-weight:700;color:var(--color-primary);">Đăng ký ngay</a>
+        </p>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="../js/modules/login.js"></script>
+</body>
+</html>
