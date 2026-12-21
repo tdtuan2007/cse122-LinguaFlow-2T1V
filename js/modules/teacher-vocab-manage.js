@@ -39,6 +39,102 @@ if (sessionUser) {
   });
 
   const root = document.getElementById("teacher-vocab-root");
+  const modalSet = document.getElementById("modal-vocab-set");
+  const formSet = document.getElementById("form-vocab-set");
+
+  document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.getElementById(btn.getAttribute("data-close-modal"))?.classList.remove("is-open");
+    });
+  });
+
+  function openSetModal(setObj) {
+    formSet?.querySelectorAll(".is-invalid").forEach((el) => el.classList.remove("is-invalid"));
+    formSet?.querySelectorAll(".form-error").forEach((el) => {
+      el.textContent = "";
+      el.classList.add("hidden");
+    });
+    const topicSelect = document.getElementById("set-topic");
+    const activeTopics = state.topics.filter((t) => t.status !== "archived");
+    topicSelect.innerHTML = activeTopics
+      .map((t) => `<option value="${t.id}">${escapeHtml(t.name)} (${escapeHtml(t.level)})</option>`)
+      .join("");
+
+    if (setObj) {
+      document.getElementById("modal-set-title").textContent = "Chỉnh sửa bộ từ vựng";
+      document.getElementById("set-id").value = setObj.id;
+      document.getElementById("set-title").value = setObj.title || "";
+      topicSelect.value = String(setObj.topicId);
+      document.getElementById("set-level").value = setObj.level || "B1";
+      document.getElementById("set-status").value = setObj.status === "draft" ? "draft" : "published";
+    } else {
+      document.getElementById("modal-set-title").textContent = "Tạo bộ từ vựng mới";
+      formSet.reset();
+      document.getElementById("set-id").value = "";
+    }
+    modalSet?.classList.add("is-open");
+  }
+
+  formSet?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = document.getElementById("set-id").value.trim();
+    const title = document.getElementById("set-title").value.trim();
+    const topicId = Number(document.getElementById("set-topic").value);
+    const level = document.getElementById("set-level").value;
+    const status = document.getElementById("set-status").value;
+
+    if (!title || title.length < 3) {
+      document.getElementById("set-title")?.classList.add("is-invalid");
+      const err = document.getElementById("err-set-title");
+      if (err) {
+        err.textContent = "Tên bộ từ vựng phải có tối thiểu 3 ký tự.";
+        err.classList.remove("hidden");
+      }
+      return;
+    }
+
+    try {
+      if (id) {
+        const updated = await api.update("vocabSets", id, { title, topicId, level, status });
+        const idx = state.vocabSets.findIndex((s) => String(s.id) === String(id));
+        if (idx !== -1 && updated) state.vocabSets[idx] = updated;
+        showToast("Đã cập nhật bộ từ vựng!", "success");
+      } else {
+        const created = await api.create("vocabSets", { topicId, title, level, cardCount: 0, status });
+        state.vocabSets.push(created);
+        state.selectedSetId = created.id;
+        showToast("Đã tạo bộ từ vựng mới!", "success");
+      }
+      modalSet?.classList.remove("is-open");
+      renderPage();
+    } catch {
+      showToast("Không thể lưu bộ từ vựng.", "error");
+    }
+  });
+
+  async function handleArchiveSet(id) {
+    try {
+      const updated = await api.archive("vocabSets", id);
+      const idx = state.vocabSets.findIndex((s) => String(s.id) === String(id));
+      if (idx !== -1 && updated) state.vocabSets[idx] = updated;
+      showToast("Đã lưu trữ bộ từ vựng (Archive).", "success");
+      renderPage();
+    } catch {
+      showToast("Không thể lưu trữ bộ từ vựng.", "error");
+    }
+  }
+
+  async function handleRestoreSet(id) {
+    try {
+      const updated = await api.update("vocabSets", id, { status: "published" });
+      const idx = state.vocabSets.findIndex((s) => String(s.id) === String(id));
+      if (idx !== -1 && updated) state.vocabSets[idx] = updated;
+      showToast("Đã khôi phục bộ từ vựng.", "success");
+      renderPage();
+    } catch {
+      showToast("Không thể khôi phục bộ từ vựng.", "error");
+    }
+  }
 
   async function loadData() {
     renderLoading(root);
@@ -189,6 +285,8 @@ if (sessionUser) {
   }
 
   function bindFilterEvents() {
+    document.getElementById("btn-open-new-set")?.addEventListener("click", () => openSetModal(null));
+    document.getElementById("btn-add-set-inline")?.addEventListener("click", () => openSetModal(null));
     document.getElementById("vm-topic-filter")?.addEventListener("change", (e) => {
       state.filterTopicId = e.target.value;
       renderSetsList();
@@ -250,6 +348,14 @@ if (sessionUser) {
                 <span style="font-size:12.5px;color:var(--color-text-muted);">
                   Chủ đề: <strong>${escapeHtml(getTopicName(set.topicId))}</strong> · <strong>${actualCount}</strong> thẻ
                 </span>
+                <div class="flex gap-2" style="margin-top:10px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-secondary btn-sm" data-edit-set="${set.id}" style="min-height:32px;padding:0 10px;font-size:12px;">Sửa bộ</button>
+                  ${
+                    set.status === "archived"
+                      ? `<button type="button" class="btn btn-primary btn-sm" data-restore-set="${set.id}" style="min-height:32px;padding:0 10px;font-size:12px;">Khôi phục</button>`
+                      : `<button type="button" class="btn btn-danger-soft btn-sm" data-archive-set="${set.id}" style="min-height:32px;padding:0 10px;font-size:12px;">Lưu trữ</button>`
+                  }
+                </div>
               </article>
             `;
           })
@@ -258,11 +364,24 @@ if (sessionUser) {
     `;
 
     container.querySelectorAll("[data-select-set]").forEach((el) => {
-      el.addEventListener("click", () => {
+      el.addEventListener("click", (e) => {
+        if (e.target.closest("button")) return;
         state.selectedSetId = el.getAttribute("data-select-set");
         renderSetsList();
         renderCardsPanel();
       });
+    });
+    container.querySelectorAll("[data-edit-set]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const found = state.vocabSets.find((s) => String(s.id) === String(btn.getAttribute("data-edit-set")));
+        if (found) openSetModal(found);
+      });
+    });
+    container.querySelectorAll("[data-archive-set]").forEach((btn) => {
+      btn.addEventListener("click", () => handleArchiveSet(btn.getAttribute("data-archive-set")));
+    });
+    container.querySelectorAll("[data-restore-set]").forEach((btn) => {
+      btn.addEventListener("click", () => handleRestoreSet(btn.getAttribute("data-restore-set")));
     });
   }
 
