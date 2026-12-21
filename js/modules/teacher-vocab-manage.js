@@ -59,6 +59,13 @@ if (sessionUser) {
     });
   });
 
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeModal("modal-vocab-set");
+      closeModal("modal-flashcard");
+    }
+  });
+
   async function loadData() {
     renderLoading(root);
     try {
@@ -287,7 +294,21 @@ if (sessionUser) {
 
     const filtered = getFilteredSets();
     if (filtered.length === 0) {
-      renderEmpty(container, "Không tìm thấy bộ từ vựng nào phù hợp với bộ lọc.");
+      renderEmpty(
+        container,
+        `Không tìm thấy bộ từ vựng nào phù hợp với bộ lọc.
+         <div style="margin-top:12px;">
+           <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-set-filters">Xóa bộ lọc</button>
+         </div>`
+      );
+      document.getElementById("btn-reset-set-filters")?.addEventListener("click", () => {
+        state.filterTopicId = "ALL";
+        state.filterLevel = "ALL";
+        state.searchQuery = "";
+        const gSearch = document.getElementById("lf-global-search");
+        if (gSearch) gSearch.value = "";
+        renderPage();
+      });
       return;
     }
 
