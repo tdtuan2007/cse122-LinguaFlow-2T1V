@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản lý Từ vựng &amp; Flashcard — LinguaFlow</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+</head>
+<body>
+  <main id="page-content">
+    <div id="teacher-vocab-root"></div>
+  </main>
+
+  <!-- Modal 1: Create / Edit Vocab Set -->
+  <div class="modal-backdrop" id="modal-vocab-set" role="dialog" aria-modal="true" aria-labelledby="modal-set-title">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h2 class="card-title" id="modal-set-title">Tạo bộ từ vựng mới</h2>
+          <p class="text-caption">Gắn chủ đề và cấp độ CEFR để sinh viên dễ luyện tập</p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="modal-vocab-set" aria-label="Đóng hộp thoại">✕</button>
+      </div>
+
+      <form id="form-vocab-set" novalidate>
+        <input type="hidden" id="set-id" />
+
+        <div class="form-group">
+          <label class="form-label" for="set-title">
+            Tên bộ từ vựng <span style="color:var(--color-danger);">*</span>
+          </label>
+          <input
+            class="form-control"
+            id="set-title"
+            type="text"
+            placeholder="VD: Từ vựng giao tiếp nơi công sở"
+            required
+          />
+          <div class="form-error hidden" id="err-set-title"></div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="set-topic">
+              Chủ đề <span style="color:var(--color-danger);">*</span>
+            </label>
+            <select class="form-select" id="set-topic" required></select>
+            <div class="form-error hidden" id="err-set-topic"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="set-level">Cấp độ CEFR</label>
+            <select class="form-select" id="set-level">
+              <option value="A1">A1 — Sơ cấp</option>
+              <option value="A2">A2 — Cơ bản</option>
+              <option value="B1" selected>B1 — Trung cấp</option>
+              <option value="B2">B2 — Trung cao cấp</option>
+              <option value="C1">C1 — Nâng cao</option>
+              <option value="C2">C2 — Thành thạo</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="set-status">Trạng thái phát hành</label>
+          <select class="form-select" id="set-status">
+            <option value="published">Xuất bản (Published) — Hiển thị cho Sinh viên</option>
+            <option value="draft">Bản nháp (Draft) — Chưa công khai</option>
+          </select>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-close-modal="modal-vocab-set">Hủy</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="btn-save-set">Lưu bộ từ vựng</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2: Create / Edit Flashcard -->
+  <div class="modal-backdrop" id="modal-flashcard" role="dialog" aria-modal="true" aria-labelledby="modal-card-title">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h2 class="card-title" id="modal-card-title">Thêm thẻ Flashcard mới</h2>
+          <p class="text-caption">Đủ từ vựng, phiên âm IPA, loại từ, nghĩa và câu ví dụ ngữ cảnh</p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="modal-flashcard" aria-label="Đóng hộp thoại">✕</button>
+      </div>
+
+      <form id="form-flashcard" novalidate>
+        <input type="hidden" id="card-id" />
+
+        <div class="form-group">
+          <label class="form-label" for="card-set-id">
+            Thuộc bộ từ vựng <span style="color:var(--color-danger);">*</span>
+          </label>
+          <select class="form-select" id="card-set-id" required></select>
+          <div class="form-error hidden" id="err-card-set-id"></div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="card-word">
+              Từ tiếng Anh (Word) <span style="color:var(--color-danger);">*</span>
+            </label>
+            <input class="form-control" id="card-word" type="text" placeholder="VD: collaborate" required />
+            <div class="form-error hidden" id="err-card-word"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="card-ipa">
+              Phiên âm IPA <span style="color:var(--color-danger);">*</span>
+            </label>
+            <input class="form-control" id="card-ipa" type="text" placeholder="VD: /kəˈlæb.ə.reɪt/" required />
+            <div class="form-error hidden" id="err-card-ipa"></div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="card-pos">Loại từ (Part of Speech)</label>
+            <select class="form-select" id="card-pos">
+              <option value="noun">noun (Danh từ)</option>
+              <option value="verb">verb (Động từ)</option>
+              <option value="adjective">adjective (Tính từ)</option>
+              <option value="adverb">adverb (Trạng từ)</option>
+              <option value="phrase">phrase (Cụm từ)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="card-meaning">
+              Nghĩa tiếng Việt <span style="color:var(--color-danger);">*</span>
+            </label>
+            <input class="form-control" id="card-meaning" type="text" placeholder="VD: hợp tác, phối hợp làm việc" required />
+            <div class="form-error hidden" id="err-card-meaning"></div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="card-example">
+            Câu ví dụ theo ngữ cảnh <span style="color:var(--color-danger);">*</span>
+          </label>
+          <textarea
+            class="form-textarea"
+            id="card-example"
+            rows="3"
+            placeholder="VD: Students collaborate closely to build the frontend prototype."
+            required
+          ></textarea>
+          <div class="form-error hidden" id="err-card-example"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-close-modal="modal-flashcard">Hủy</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="btn-save-card">Lưu thẻ Flashcard</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="../js/modules/teacher-vocab-manage.js"></script>
+</body>
+</html>
