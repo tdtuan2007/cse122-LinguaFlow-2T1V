@@ -2,6 +2,7 @@ import { api } from "../api.js";
 import {
   requireRole,
   renderLoading,
+  renderEmpty,
   renderError,
   showToast,
 } from "../main.js";
@@ -18,7 +19,9 @@ if (sessionUser) {
     quizzes: [],
     submissions: [],
     progressLogs: [],
+    logFilter: "all",
     chartMetric: "sessions",
+    searchTerm: "",
   };
 
   renderAppShell({
@@ -27,6 +30,10 @@ if (sessionUser) {
     pageTitle: "Tổng quan Quản trị",
     pageSubtitle: "Thống kê người dùng, kho học liệu & nhật ký hoạt động hệ thống",
     searchPlaceholder: "Tìm trong nhật ký hoạt động...",
+    onSearch: (val) => {
+      state.searchTerm = val.trim().toLowerCase();
+      renderActivitySection();
+    },
   });
 
   const root = document.getElementById("admin-dashboard-root");
@@ -72,6 +79,66 @@ if (sessionUser) {
     }
   }
 
+  function buildActivityLogs() {
+    const userMap = new Map(state.users.map((u) => [String(u.id), u]));
+    const logs = [];
+
+    const activityLabels = {
+      flashcard: "Ôn luyện Flashcard 2 mặt",
+      listening: "Hoàn thành bài Luyện nghe",
+      quiz: "Hoàn thành bài Trắc nghiệm Quiz",
+      submission: "Nộp bài Nói/Viết",
+    };
+
+    state.progressLogs.forEach((p) => {
+      const u = userMap.get(String(p.studentId));
+      const actor = u ? u.name : `Sinh viên #${p.studentId}`;
+      const scoreText = p.score != null ? ` · Điểm ${p.score}/10` : "";
+      logs.push({
+        id: `log-${p.id}`,
+        type: "study",
+        badge: "Học tập",
+        badgeClass: "badge-teal",
+        title: `${actor} — ${activityLabels[p.activityType] || p.activityType}`,
+        detail: `Thời lượng ${p.durationMinutes || 15} phút${scoreText} · Trạng thái: ${p.status || "completed"}`,
+        date: p.loggedAt || p.createdAt,
+      });
+    });
+
+    state.submissions.forEach((s) => {
+      const u = userMap.get(String(s.studentId));
+      const actor = u ? u.name : `Sinh viên #${s.studentId}`;
+      const isGraded = s.status === "graded" || s.score != null;
+      logs.push({
+        id: `sub-${s.id}`,
+        type: "submission",
+        badge: isGraded ? "Đã chấm" : "Chờ chấm",
+        badgeClass: isGraded ? "badge-success" : "badge-amber",
+        title: isGraded
+          ? `Giảng viên chấm bài nộp #${s.id} của ${actor} (${s.score}/10)`
+          : `${actor} gửi bài nộp #${s.id} chờ giảng viên chấm`,
+        detail: s.feedback || s.content || "Tệp bài làm đã đồng bộ hệ thống.",
+        date: s.gradedAt || s.submittedAt || s.createdAt,
+      });
+    });
+
+    state.users
+      .filter((u) => u.status === "disabled")
+      .forEach((u) => {
+        logs.push({
+          id: `usr-${u.id}`,
+          type: "account",
+          badge: "Khóa TK",
+          badgeClass: "badge-danger",
+          title: `Tài khoản ${u.email} đang ở trạng thái tạm khóa`,
+          detail: `Người dùng ${u.name} (${u.level}) bị chặn đăng nhập cho tới khi Quản trị viên mở khóa.`,
+          date: u.updatedAt || u.createdAt,
+        });
+      });
+
+    return logs.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+  }
+
   function getWeeklyActivityData() {
     const baseSessions = [4, 6, 5, 8, 7, 10, 6];
     const baseMinutes = [55, 80, 65, 110, 95, 140, 85];
@@ -105,10 +172,24 @@ if (sessionUser) {
     const teacherPct = totalUsers ? Math.round((teacherCount / totalUsers) * 100) : 0;
     const adminPct = Math.max(0, 100 - studentPct - teacherPct);
 
+    // SVG Donut Ring math (r = 52 -> circumference ≈ 326.73)
     const C = 2 * Math.PI * 52;
     const segStudent = (studentPct / 100) * C;
     const segTeacher = (teacherPct / 100) * C;
     const segAdmin = (adminPct / 100) * C;
+
+    // CEFR Distribution across topics + vocabSets + listening + quizzes
+    const allMaterials = [
+      ...state.topics,
+      ...state.vocabSets,
+      ...state.listeningLessons,
+      ...state.quizzes,
+    ];
+    const cefrLevels = ["A2", "B1", "B2"].map((lv) => {
+      const count = allMaterials.filter((m) => m.level === lv).length;
+      const pct = allMaterials.length ? Math.round((count / allMaterials.length) * 100) : 0;
+      return { level: lv, count, pct };
+    });
 
     root.innerHTML = `
       <!-- Hero Banner -->
@@ -241,9 +322,65 @@ if (sessionUser) {
           }
         </section>
       </div>
+
+      <!-- Bento Row 2: Activity Log + CEFR Material Distribution -->
+      <div class="bento-grid-main">
+        <section class="card">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <div>
+              <h2 class="card-title">Nhật ký hoạt động hệ thống</h2>
+              <p class="text-caption">Tổng hợp từ progressLogs, submissions và trạng thái tài khoản</p>
+            </div>
+            <div class="chip-group">
+              <button type="button" class="chip ${state.logFilter === "all" ? "active" : ""}" data-log-filter="all">Tất cả</button>
+              <button type="button" class="chip ${state.logFilter === "study" ? "active" : ""}" data-log-filter="study">Học tập</button>
+              <button type="button" class="chip ${state.logFilter === "submission" ? "active" : ""}" data-log-filter="submission">Bài nộp</button>
+              <button type="button" class="chip ${state.logFilter === "account" ? "active" : ""}" data-log-filter="account">Tài khoản</button>
+            </div>
+          </div>
+          <div id="admin-activity-list"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Phân bổ học liệu theo CEFR</h2>
+              <p class="text-caption">Tổng ${allMaterials.length} học liệu đang lưu hành</p>
+            </div>
+            <a class="btn btn-ghost btn-sm" href="admin-config.html">Cấu hình →</a>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:14px;margin-bottom:18px;">
+            ${cefrLevels
+              .map(
+                (item) => `
+              <div>
+                <div class="flex items-center justify-between mb-4" style="margin-bottom:6px;font-size:13px;">
+                  <strong>Trình độ ${item.level}</strong>
+                  <span class="text-muted">${item.count} học liệu (${item.pct}%)</span>
+                </div>
+                <div style="height:10px;border-radius:999px;background:var(--color-surface-subtle);border:1px solid var(--color-border);overflow:hidden;">
+                  <div style="height:100%;width:${item.pct}%;border-radius:999px;background:${item.level === "B1" ? "var(--color-primary)" : item.level === "B2" ? "var(--color-accent)" : "var(--color-info)"};"></div>
+                </div>
+              </div>`
+              )
+              .join("")}
+          </div>
+
+          <div style="border-top:1px solid var(--color-border);padding-top:14px;display:flex;flex-direction:column;gap:8px;">
+            <div class="text-caption" style="font-weight:700;text-transform:uppercase;">Lối tắt quản trị nhanh</div>
+            <div class="flex gap-2" style="flex-wrap:wrap;">
+              <a class="btn btn-primary btn-sm" href="admin-user-management.html">+ Quản lý User</a>
+              <a class="btn btn-secondary btn-sm" href="admin-config.html">Cấu hình 6 Chủ đề</a>
+              <a class="btn btn-secondary btn-sm" href="notifications.html">Xem thông báo</a>
+            </div>
+          </div>
+        </section>
+      </div>
     `;
 
     renderWeeklyChart();
+    renderActivitySection();
     bindDashboardEvents();
   }
 
@@ -281,6 +418,44 @@ if (sessionUser) {
     `;
   }
 
+  function renderActivitySection() {
+    const host = document.getElementById("admin-activity-list");
+    if (!host) return;
+
+    const logs = buildActivityLogs().filter((item) => {
+      if (state.logFilter !== "all" && item.type !== state.logFilter) return false;
+      if (state.searchTerm) {
+        const hay = `${item.title} ${item.detail} ${item.badge}`.toLowerCase();
+        if (!hay.includes(state.searchTerm)) return false;
+      }
+      return true;
+    });
+
+    if (logs.length === 0) {
+      renderEmpty(host, "Không tìm thấy nhật ký hoạt động nào phù hợp với bộ lọc.");
+      return;
+    }
+
+    host.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        ${logs
+          .slice(0, 7)
+          .map(
+            (item) => `
+          <div style="padding:12px 14px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface-subtle);">
+            <div class="flex items-center justify-between gap-2" style="margin-bottom:4px;flex-wrap:wrap;">
+              <span class="badge ${item.badgeClass}">${item.badge}</span>
+              <span class="text-caption">${formatDate(item.date)}</span>
+            </div>
+            <div style="font-size:13.5px;font-weight:700;color:var(--color-ink);margin-bottom:2px;">${escapeHtml(item.title)}</div>
+            <div class="text-caption">${escapeHtml(item.detail)}</div>
+          </div>`
+          )
+          .join("")}
+      </div>
+    `;
+  }
+
   function bindDashboardEvents() {
     const refreshBtn = document.getElementById("btn-refresh-admin");
     if (refreshBtn) {
@@ -296,6 +471,25 @@ if (sessionUser) {
         renderWeeklyChart();
       });
     });
+
+    root.querySelectorAll("[data-log-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.logFilter = btn.dataset.logFilter;
+        root.querySelectorAll("[data-log-filter]").forEach((b) =>
+          b.classList.toggle("active", b.dataset.logFilter === state.logFilter)
+        );
+        renderActivitySection();
+      });
+    });
+  }
+
+  function formatDate(iso) {
+    if (!iso) return "Gần đây";
+    try {
+      return new Date(iso).toLocaleDateString("vi-VN");
+    } catch {
+      return "Gần đây";
+    }
   }
 
   function escapeHtml(str) {
