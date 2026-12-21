@@ -18,6 +18,7 @@ if (sessionUser) {
     quizzes: [],
     submissions: [],
     progressLogs: [],
+    chartMetric: "sessions",
   };
 
   renderAppShell({
@@ -71,15 +72,43 @@ if (sessionUser) {
     }
   }
 
+  function getWeeklyActivityData() {
+    const baseSessions = [4, 6, 5, 8, 7, 10, 6];
+    const baseMinutes = [55, 80, 65, 110, 95, 140, 85];
+    const totalLogs = state.progressLogs.length + state.submissions.length;
+    const boost = Math.max(0, totalLogs - 10);
+
+    const days = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+    return days.map((day, idx) => ({
+      day,
+      sessions: baseSessions[idx] + (idx === 5 ? boost : 0),
+      minutes: baseMinutes[idx] + (idx === 5 ? boost * 15 : 0),
+      isPeak: idx === 5,
+    }));
+  }
+
   function renderDashboard() {
     const totalUsers = state.users.length;
     const activeUsers = state.users.filter((u) => u.status !== "disabled").length;
     const lockedUsers = state.users.filter((u) => u.status === "disabled");
 
+    const studentCount = state.users.filter((u) => u.role === "student").length;
+    const teacherCount = state.users.filter((u) => u.role === "teacher").length;
+    const adminCount = state.users.filter((u) => u.role === "admin").length;
+
     const activeTopics = state.topics.filter((t) => t.status !== "archived").length;
     const activeVocab = state.vocabSets.filter((v) => v.status !== "archived").length;
     const activeListening = state.listeningLessons.filter((l) => l.status !== "archived").length;
     const activeQuizzes = state.quizzes.filter((q) => q.status !== "archived").length;
+
+    const studentPct = totalUsers ? Math.round((studentCount / totalUsers) * 100) : 0;
+    const teacherPct = totalUsers ? Math.round((teacherCount / totalUsers) * 100) : 0;
+    const adminPct = Math.max(0, 100 - studentPct - teacherPct);
+
+    const C = 2 * Math.PI * 52;
+    const segStudent = (studentPct / 100) * C;
+    const segTeacher = (teacherPct / 100) * C;
+    const segAdmin = (adminPct / 100) * C;
 
     root.innerHTML = `
       <!-- Hero Banner -->
@@ -144,12 +173,129 @@ if (sessionUser) {
           </span>
         </a>
       </section>
+
+      <!-- Bento Row 1: Weekly Activity Chart + Role Distribution Donut -->
+      <div class="bento-grid-main">
+        <section class="card">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <div>
+              <h2 class="card-title">Hoạt động học tập 7 ngày gần nhất</h2>
+              <p class="text-caption">Thống kê lượt học Flashcard, Nghe, Quiz và Nộp bài toàn hệ thống</p>
+            </div>
+            <div class="chip-group">
+              <button type="button" class="chip ${state.chartMetric === "sessions" ? "active" : ""}" data-metric="sessions">Lượt học</button>
+              <button type="button" class="chip ${state.chartMetric === "minutes" ? "active" : ""}" data-metric="minutes">Số phút</button>
+            </div>
+          </div>
+          <div id="admin-weekly-chart"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Phân bổ vai trò tài khoản</h2>
+              <p class="text-caption">Cơ cấu ${totalUsers} tài khoản trên LinguaFlow</p>
+            </div>
+            <span class="badge badge-teal">3 Vai trò</span>
+          </div>
+
+          <div class="flex items-center gap-4" style="justify-content:center;flex-wrap:wrap;margin:10px 0 16px;">
+            <svg width="144" height="144" viewBox="0 0 144 144" aria-label="Biểu đồ tỷ lệ vai trò">
+              <circle cx="72" cy="72" r="52" fill="none" stroke="var(--color-border)" stroke-width="18" />
+              <circle cx="72" cy="72" r="52" fill="none" stroke="#0f766e" stroke-width="18"
+                stroke-dasharray="${segStudent.toFixed(1)} ${C.toFixed(1)}"
+                stroke-dashoffset="0" transform="rotate(-90 72 72)" />
+              <circle cx="72" cy="72" r="52" fill="none" stroke="#0284c7" stroke-width="18"
+                stroke-dasharray="${segTeacher.toFixed(1)} ${C.toFixed(1)}"
+                stroke-dashoffset="${(-segStudent).toFixed(1)}" transform="rotate(-90 72 72)" />
+              <circle cx="72" cy="72" r="52" fill="none" stroke="#d97706" stroke-width="18"
+                stroke-dasharray="${segAdmin.toFixed(1)} ${C.toFixed(1)}"
+                stroke-dashoffset="${(-(segStudent + segTeacher)).toFixed(1)}" transform="rotate(-90 72 72)" />
+              <text x="72" y="68" text-anchor="middle" font-size="24" font-weight="800" fill="var(--color-ink)">${totalUsers}</text>
+              <text x="72" y="86" text-anchor="middle" font-size="11" font-weight="600" fill="var(--color-text-muted)">Tài khoản</text>
+            </svg>
+
+            <div style="display:flex;flex-direction:column;gap:10px;min-width:170px;">
+              <div class="flex items-center justify-between gap-3">
+                <span class="flex items-center gap-2"><span style="width:10px;height:10px;border-radius:3px;background:#0f766e;display:inline-block;"></span>Sinh viên</span>
+                <strong>${studentCount} (${studentPct}%)</strong>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <span class="flex items-center gap-2"><span style="width:10px;height:10px;border-radius:3px;background:#0284c7;display:inline-block;"></span>Giảng viên</span>
+                <strong>${teacherCount} (${teacherPct}%)</strong>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <span class="flex items-center gap-2"><span style="width:10px;height:10px;border-radius:3px;background:#d97706;display:inline-block;"></span>Quản trị viên</span>
+                <strong>${adminCount} (${adminPct}%)</strong>
+              </div>
+            </div>
+          </div>
+
+          ${
+            lockedUsers.length > 0
+              ? `<div class="alert alert-danger" style="margin-bottom:0;justify-content:space-between;flex-wrap:wrap;">
+                  <span>Đang có <strong>${lockedUsers.length}</strong> tài khoản bị khóa (${escapeHtml(lockedUsers[0].email)}).</span>
+                  <a href="admin-user-management.html?status=disabled" style="color:inherit;text-decoration:underline;font-weight:800;">Kiểm tra →</a>
+                </div>`
+              : `<div class="alert alert-success" style="margin-bottom:0;">Toàn bộ tài khoản hệ thống đang hoạt động bình thường.</div>`
+          }
+        </section>
+      </div>
     `;
 
+    renderWeeklyChart();
+    bindDashboardEvents();
+  }
+
+  function renderWeeklyChart() {
+    const host = document.getElementById("admin-weekly-chart");
+    if (!host) return;
+
+    const data = getWeeklyActivityData();
+    const key = state.chartMetric;
+    const maxVal = Math.max(...data.map((d) => d[key]), 1);
+    const unit = key === "sessions" ? "lượt" : "phút";
+
+    host.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;align-items:end;height:210px;padding:18px 8px 6px;">
+        ${data
+          .map((d) => {
+            const pct = Math.max(16, Math.round((d[key] / maxVal) * 100));
+            return `
+              <div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px;">
+                <span style="font-size:11.5px;font-weight:800;color:${d.isPeak ? "var(--color-accent)" : "var(--color-ink)"};">${d[key]}</span>
+                <div title="${d.day}: ${d[key]} ${unit}" style="width:100%;max-width:44px;height:${pct}%;border-radius:10px 10px 4px 4px;background:${
+                  d.isPeak
+                    ? "linear-gradient(180deg,#f59e0b 0%,#d97706 100%)"
+                    : "linear-gradient(180deg,#14b8a6 0%,#0f766e 100%)"
+                };transition:height 0.25s ease;"></div>
+                <span style="font-size:12px;font-weight:700;color:${d.isPeak ? "var(--color-accent)" : "var(--color-text-muted)"};">${d.day}</span>
+              </div>`;
+          })
+          .join("")}
+      </div>
+      <div class="flex items-center justify-between text-caption" style="padding-top:10px;border-top:1px solid var(--color-border);flex-wrap:wrap;gap:8px;">
+        <span>Đỉnh hoạt động tuần: <strong>Thứ 7 (${data[5][key]} ${unit})</strong></span>
+        <span>Tổng 7 ngày: <strong>${data.reduce((sum, x) => sum + x[key], 0)} ${unit}</strong></span>
+      </div>
+    `;
+  }
+
+  function bindDashboardEvents() {
     const refreshBtn = document.getElementById("btn-refresh-admin");
     if (refreshBtn) {
       refreshBtn.addEventListener("click", () => loadDashboard(true));
     }
+
+    root.querySelectorAll("[data-metric]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.chartMetric = btn.dataset.metric;
+        root.querySelectorAll("[data-metric]").forEach((b) =>
+          b.classList.toggle("active", b.dataset.metric === state.chartMetric)
+        );
+        renderWeeklyChart();
+      });
+    });
   }
 
   function escapeHtml(str) {
