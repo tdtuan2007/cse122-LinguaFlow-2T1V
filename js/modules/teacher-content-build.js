@@ -18,6 +18,9 @@ if (sessionUser) {
     quizzes: [],
     selectedLessonId: null, // null when creating new
     isCreatingLesson: false,
+    selectedQuizId: null,
+    isCreatingQuiz: false,
+    draftQuizQuestions: [],
     filterLevel: "ALL",
     showArchived: false,
     searchQuery: "",
@@ -55,6 +58,11 @@ if (sessionUser) {
         const firstL = listeningLessons.find((l) => l.status !== "archived") || listeningLessons[0];
         state.selectedLessonId = firstL.id;
       }
+      if (!state.selectedQuizId && quizzes.length > 0) {
+        const firstQ = quizzes.find((q) => q.status !== "archived") || quizzes[0];
+        state.selectedQuizId = firstQ.id;
+        syncDraftQuestionsFromSelectedQuiz();
+      }
 
       renderPage();
     } catch {
@@ -65,6 +73,39 @@ if (sessionUser) {
   function getTopicName(topicId) {
     const t = state.topics.find((item) => String(item.id) === String(topicId));
     return t ? t.name : `Chủ đề #${topicId}`;
+  }
+
+  function syncDraftQuestionsFromSelectedQuiz() {
+    const quiz = state.quizzes.find((q) => String(q.id) === String(state.selectedQuizId));
+    if (!quiz) {
+      state.draftQuizQuestions = [createEmptyQuestion(1)];
+      return;
+    }
+    state.draftQuizQuestions = (quiz.questions || []).map((q, idx) => ({
+      id: q.id ?? idx + 1,
+      question: q.question || "",
+      options: [
+        q.options?.[0] || "",
+        q.options?.[1] || "",
+        q.options?.[2] || "",
+        q.options?.[3] || "",
+      ],
+      correctIndex: Number(q.correctIndex ?? q.answer ?? 0),
+      explanation: q.explanation || "",
+    }));
+    if (state.draftQuizQuestions.length === 0) {
+      state.draftQuizQuestions = [createEmptyQuestion(1)];
+    }
+  }
+
+  function createEmptyQuestion(id) {
+    return {
+      id,
+      question: "",
+      options: ["", "", "", ""],
+      correctIndex: 0,
+      explanation: "",
+    };
   }
 
   function renderPage() {
@@ -86,7 +127,7 @@ if (sessionUser) {
         </div>
         <div class="flex gap-2" style="flex-wrap:wrap;">
           <button type="button" class="btn btn-accent" id="btn-hero-new-item">
-            + Tạo bài nghe mới
+            ${state.activeTab === "listening" ? "+ Tạo bài nghe mới" : "+ Tạo bộ Quiz mới"}
           </button>
         </div>
       </section>
@@ -198,12 +239,21 @@ if (sessionUser) {
 
     document.getElementById("tab-btn-quiz")?.addEventListener("click", () => {
       state.activeTab = "quiz";
+      if (!state.isCreatingQuiz) syncDraftQuestionsFromSelectedQuiz();
       renderPage();
     });
 
     document.getElementById("btn-hero-new-item")?.addEventListener("click", () => {
-      state.activeTab = "listening";
-      startNewLesson();
+      if (state.activeTab === "listening") {
+        state.isCreatingLesson = true;
+        state.selectedLessonId = null;
+      } else {
+        state.isCreatingQuiz = true;
+        state.selectedQuizId = null;
+        state.draftQuizQuestions = [createEmptyQuestion(1)];
+      }
+      renderActiveList();
+      renderActiveEditor();
     });
 
     document.querySelectorAll("#cb-level-chips .chip").forEach((chip) => {
@@ -229,7 +279,7 @@ if (sessionUser) {
     if (state.activeTab === "listening") {
       renderListeningList(listRoot);
     } else {
-      renderEmpty(listRoot, "Đang hoàn thiện trình biên soạn Bộ đề Quiz (Tab 2).");
+      renderQuizList(listRoot);
     }
   }
 
@@ -240,7 +290,7 @@ if (sessionUser) {
     if (state.activeTab === "listening") {
       renderListeningEditor(editorRoot);
     } else {
-      renderEmpty(editorRoot, "Trình soạn câu hỏi trắc nghiệm 4 đáp án sẽ được tích hợp ở bước tiếp theo.");
+      renderQuizEditor(editorRoot);
     }
   }
 
@@ -341,6 +391,7 @@ if (sessionUser) {
     if (!lesson) return "";
     let text = lesson.transcript || "";
     const blanks = Array.isArray(lesson.blanks) ? lesson.blanks : [];
+    // If transcript doesn't already have [brackets], wrap first occurrence of each blank word
     if (!/\[[^\]]+\]/.test(text) && blanks.length > 0) {
       for (const word of blanks) {
         const escaped = String(word).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -616,6 +667,360 @@ if (sessionUser) {
         showToast("Không thể lưu bài nghe. Vui lòng thử lại.", "error");
       } finally {
         btn.disabled = false;
+      }
+    });
+  }
+
+  // ==================== TAB 2: QUIZZES ====================
+  function renderQuizList(container) {
+    const items = state.quizzes.filter((q) => {
+      if (!state.showArchived && q.status === "archived") return false;
+      if (state.filterLevel !== "ALL" && q.level !== state.filterLevel) return false;
+      if (state.searchQuery) {
+        const hay = `${q.title} ${getTopicName(q.topicId)} ${q.level}`.toLowerCase();
+        if (!hay.includes(state.searchQuery)) return false;
+      }
+      return true;
+    });
+
+    const headerHtml = `
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Danh sách Đề Quiz</h2>
+          <p class="text-caption">${items.length} bộ khớp bộ lọc</p>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-new-quiz">+ Đề Quiz</button>
+      </div>
+    `;
+
+    if (items.length === 0) {
+      container.innerHTML = headerHtml + `<div id="cb-quiz-empty-slot"></div>`;
+      renderEmpty(
+        document.getElementById("cb-quiz-empty-slot"),
+        `Chưa có bộ Quiz nào khớp bộ lọc.`
+      );
+      document.getElementById("btn-new-quiz")?.addEventListener("click", startNewQuiz);
+      return;
+    }
+
+    container.innerHTML = `
+      ${headerHtml}
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        ${items
+          .map((q) => {
+            const isSelected = !state.isCreatingQuiz && String(q.id) === String(state.selectedQuizId);
+            const isArchived = q.status === "archived";
+            const statusBadge =
+              q.status === "published"
+                ? `<span class="badge badge-success">Xuất bản</span>`
+                : q.status === "draft"
+                ? `<span class="badge badge-amber">Nháp</span>`
+                : `<span class="badge badge-danger">Lưu trữ</span>`;
+            return `
+              <article
+                data-select-quiz="${q.id}"
+                style="padding:14px;border-radius:var(--radius-md);cursor:pointer;background:${
+                  isSelected ? "var(--color-primary-bg)" : "var(--color-surface-subtle)"
+                };border:${
+                  isSelected ? "2px solid var(--color-primary)" : "1px solid var(--color-border)"
+                };${isArchived ? "opacity:0.65;" : ""}"
+              >
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <strong style="font-size:14px;color:var(--color-ink);">${escapeHtml(q.title)}</strong>
+                  <span class="badge badge-teal">${escapeHtml(q.level)}</span>
+                </div>
+                <div class="flex items-center justify-between gap-2" style="flex-wrap:wrap;">
+                  <span style="font-size:12px;color:var(--color-text-muted);">
+                    ${escapeHtml(getTopicName(q.topicId))} · ${(q.questions || []).length} câu · ${q.durationMinutes || 10} phút
+                  </span>
+                  ${statusBadge}
+                </div>
+              </article>
+            `;
+          })
+          .join("")}
+      </div>
+    `;
+
+    document.getElementById("btn-new-quiz")?.addEventListener("click", startNewQuiz);
+    container.querySelectorAll("[data-select-quiz]").forEach((el) => {
+      el.addEventListener("click", () => {
+        state.isCreatingQuiz = false;
+        state.selectedQuizId = el.getAttribute("data-select-quiz");
+        syncDraftQuestionsFromSelectedQuiz();
+        renderActiveList();
+        renderActiveEditor();
+      });
+    });
+  }
+
+  function startNewQuiz() {
+    state.isCreatingQuiz = true;
+    state.selectedQuizId = null;
+    state.draftQuizQuestions = [createEmptyQuestion(1)];
+    renderActiveList();
+    renderActiveEditor();
+  }
+
+  function readQuestionsFromDom() {
+    const blocks = document.querySelectorAll("[data-q-index]");
+    const result = [];
+    blocks.forEach((blk, idx) => {
+      const qText = blk.querySelector(".q-text")?.value.trim() || "";
+      const optInputs = blk.querySelectorAll(".q-opt");
+      const options = Array.from(optInputs).map((inp) => inp.value.trim());
+      const correctIndex = Number(blk.querySelector(".q-correct")?.value ?? 0);
+      const explanation = blk.querySelector(".q-explain")?.value.trim() || "";
+      result.push({
+        id: idx + 1,
+        question: qText,
+        options,
+        answer: correctIndex,
+        correctIndex,
+        explanation,
+      });
+    });
+    return result;
+  }
+
+  function renderQuizEditor(container) {
+    const quiz = state.isCreatingQuiz
+      ? null
+      : state.quizzes.find((q) => String(q.id) === String(state.selectedQuizId));
+
+    const activeTopics = state.topics.filter((t) => t.status !== "archived");
+    const isArchived = quiz?.status === "archived";
+
+    container.innerHTML = `
+      <div class="card-header" style="flex-wrap:wrap;">
+        <div>
+          <h2 class="card-title">
+            ${quiz ? `Biên soạn Quiz: ${escapeHtml(quiz.title)}` : "Tạo bộ đề Quiz mới"}
+          </h2>
+          <p class="text-caption">Mỗi câu hỏi gồm 4 đáp án A/B/C/D, đáp án đúng &amp; bắt buộc có giải thích (<code>explanation</code>)</p>
+        </div>
+        ${
+          quiz
+            ? `<div class="flex gap-2">
+                 ${
+                   isArchived
+                     ? `<button type="button" class="btn btn-primary btn-sm" id="btn-restore-quiz">Khôi phục</button>`
+                     : `<button type="button" class="btn btn-danger-soft btn-sm" id="btn-archive-quiz">Lưu trữ (Archive)</button>`
+                 }
+               </div>`
+            : ""
+        }
+      </div>
+
+      <form id="form-quiz" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="qz-title">
+            Tên bộ đề Quiz <span style="color:var(--color-danger);">*</span>
+          </label>
+          <input class="form-control" id="qz-title" type="text" value="${escapeAttr(quiz?.title || "")}" placeholder="VD: Ôn tập Câu điều kiện loại 1 & 2" required />
+          <div class="form-error hidden" id="err-qz-title"></div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="qz-topic">Chủ đề</label>
+            <select class="form-select" id="qz-topic">
+              ${activeTopics
+                .map(
+                  (t) =>
+                    `<option value="${t.id}" ${String(quiz?.topicId) === String(t.id) ? "selected" : ""}>${escapeHtml(t.name)} (${escapeHtml(t.level)})</option>`
+                )
+                .join("")}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="qz-level">Cấp độ CEFR</label>
+            <select class="form-select" id="qz-level">
+              ${["A1", "A2", "B1", "B2", "C1", "C2"]
+                .map((lv) => `<option value="${lv}" ${(quiz?.level || "B1") === lv ? "selected" : ""}>${lv}</option>`)
+                .join("")}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="qz-duration">Thời gian làm bài (phút)</label>
+            <input class="form-control" id="qz-duration" type="number" min="1" max="120" value="${quiz?.durationMinutes || 10}" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="qz-status">Trạng thái phát hành</label>
+            <select class="form-select" id="qz-status">
+              <option value="published" ${(quiz?.status || "published") === "published" ? "selected" : ""}>Xuất bản (Published)</option>
+              <option value="draft" ${quiz?.status === "draft" ? "selected" : ""}>Bản nháp (Draft)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Dynamic Questions List -->
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <strong style="font-size:14px;color:var(--color-ink);">
+            Danh sách câu hỏi (${state.draftQuizQuestions.length} câu)
+          </strong>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-add-question">+ Thêm câu hỏi</button>
+        </div>
+
+        <div id="qz-questions-error" class="alert alert-danger hidden" role="alert"></div>
+
+        <div id="qz-questions-list" style="display:flex;flex-direction:column;gap:14px;margin-bottom:18px;">
+          ${state.draftQuizQuestions
+            .map(
+              (q, idx) => `
+              <div
+                data-q-index="${idx}"
+                style="padding:16px;border-radius:var(--radius-md);background:var(--color-surface-subtle);border:1px solid var(--color-border);"
+              >
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="badge badge-teal">Câu ${idx + 1}</span>
+                  ${
+                    state.draftQuizQuestions.length > 1
+                      ? `<button type="button" class="btn btn-danger-soft btn-sm" data-remove-q="${idx}" style="min-height:28px;padding:0 10px;font-size:12px;">Xóa câu</button>`
+                      : ""
+                  }
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Nội dung câu hỏi *</label>
+                  <input class="form-control q-text" type="text" value="${escapeAttr(q.question)}" placeholder="VD: She ___ to London twice." />
+                </div>
+
+                <div class="form-row">
+                  ${["A", "B", "C", "D"]
+                    .map(
+                      (letter, optIdx) => `
+                      <div class="form-group">
+                        <label class="form-label">Đáp án ${letter} *</label>
+                        <input class="form-control q-opt" type="text" value="${escapeAttr(q.options[optIdx] || "")}" placeholder="Nhập phương án ${letter}" />
+                      </div>`
+                    )
+                    .join("")}
+                </div>
+
+                <div class="form-row">
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label">Đáp án đúng *</label>
+                    <select class="form-select q-correct">
+                      <option value="0" ${q.correctIndex === 0 ? "selected" : ""}>A</option>
+                      <option value="1" ${q.correctIndex === 1 ? "selected" : ""}>B</option>
+                      <option value="2" ${q.correctIndex === 2 ? "selected" : ""}>C</option>
+                      <option value="3" ${q.correctIndex === 3 ? "selected" : ""}>D</option>
+                    </select>
+                  </div>
+
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label">Giải thích đáp án (explanation) *</label>
+                    <input class="form-control q-explain" type="text" value="${escapeAttr(q.explanation)}" placeholder="Giải thích rõ vì sao đáp án này đúng..." />
+                  </div>
+                </div>
+              </div>
+            `
+            )
+            .join("")}
+        </div>
+
+        <div class="flex gap-2" style="justify-content:flex-end;">
+          <button type="submit" class="btn btn-primary" id="btn-save-quiz">
+            ${quiz ? "Lưu bộ đề Quiz" : "Tạo bộ đề Quiz mới"}
+          </button>
+        </div>
+      </form>
+    `;
+
+    document.getElementById("btn-add-question")?.addEventListener("click", () => {
+      state.draftQuizQuestions = readQuestionsFromDom();
+      state.draftQuizQuestions.push(createEmptyQuestion(state.draftQuizQuestions.length + 1));
+      renderActiveEditor();
+    });
+
+    container.querySelectorAll("[data-remove-q]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.getAttribute("data-remove-q"));
+        state.draftQuizQuestions = readQuestionsFromDom();
+        state.draftQuizQuestions.splice(idx, 1);
+        renderActiveEditor();
+      });
+    });
+
+    document.getElementById("btn-archive-quiz")?.addEventListener("click", async () => {
+      if (!quiz) return;
+      try {
+        const updated = await api.archive("quizzes", quiz.id);
+        const idx = state.quizzes.findIndex((q) => String(q.id) === String(quiz.id));
+        if (idx !== -1 && updated) state.quizzes[idx] = updated;
+        showToast("Đã lưu trữ bộ Quiz (Archive).", "success");
+        renderPage();
+      } catch {
+        showToast("Không thể lưu trữ bộ Quiz.", "error");
+      }
+    });
+
+    document.getElementById("btn-restore-quiz")?.addEventListener("click", async () => {
+      if (!quiz) return;
+      try {
+        const updated = await api.update("quizzes", quiz.id, { status: "published" });
+        const idx = state.quizzes.findIndex((q) => String(q.id) === String(quiz.id));
+        if (idx !== -1 && updated) state.quizzes[idx] = updated;
+        showToast("Đã khôi phục bộ Quiz.", "success");
+        renderPage();
+      } catch {
+        showToast("Không thể khôi phục bộ Quiz.", "error");
+      }
+    });
+
+    document.getElementById("form-quiz")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearErrors(e.currentTarget);
+
+      const title = document.getElementById("qz-title").value.trim();
+      const topicId = Number(document.getElementById("qz-topic").value);
+      const level = document.getElementById("qz-level").value;
+      const durationMinutes = Number(document.getElementById("qz-duration").value) || 10;
+      const status = document.getElementById("qz-status").value;
+      const questions = readQuestionsFromDom();
+
+      let valid = true;
+      if (!title || title.length < 3) {
+        setFieldError("qz-title", "err-qz-title", "Tên bộ đề Quiz tối thiểu 3 ký tự.");
+        valid = false;
+      }
+
+      for (let i = 0; i < questions.length; i++) {
+        const q = questions[i];
+        if (!q.question || q.options.some((opt) => !opt) || !q.explanation) {
+          showToast(`Câu ${i + 1} chưa đủ thông tin hoặc thiếu giải thích.`, "error");
+          valid = false;
+          break;
+        }
+      }
+      if (!valid) return;
+
+      const payload = { topicId, title, level, durationMinutes, status, questions };
+
+      try {
+        if (quiz) {
+          const updated = await api.update("quizzes", quiz.id, payload);
+          const idx = state.quizzes.findIndex((q) => String(q.id) === String(quiz.id));
+          if (idx !== -1 && updated) state.quizzes[idx] = updated;
+          state.draftQuizQuestions = questions;
+          showToast(`Đã lưu bộ Quiz (${questions.length} câu hỏi)!`, "success");
+        } else {
+          const created = await api.create("quizzes", payload);
+          state.quizzes.push(created);
+          state.isCreatingQuiz = false;
+          state.selectedQuizId = created.id;
+          state.draftQuizQuestions = questions;
+          showToast(`Đã tạo bộ Quiz mới (${questions.length} câu hỏi)!`, "success");
+        }
+        renderPage();
+      } catch {
+        showToast("Không thể lưu bộ Quiz. Vui lòng thử lại.", "error");
       }
     });
   }
