@@ -4,6 +4,7 @@ import {
   renderLoading,
   renderEmpty,
   renderError,
+  showToast,
 } from "../main.js";
 import { renderAppShell } from "./layout.js";
 
@@ -15,7 +16,8 @@ if (sessionUser) {
     topics: [],
     listeningLessons: [],
     quizzes: [],
-    selectedLessonId: null,
+    selectedLessonId: null, // null when creating new
+    isCreatingLesson: false,
     filterLevel: "ALL",
     showArchived: false,
     searchQuery: "",
@@ -81,6 +83,11 @@ if (sessionUser) {
           <p>
             Đánh dấu từ cần điền bằng ngoặc vuông <code>[word]</code> để tự động sinh mảng <code>blanks[]</code>, và soạn câu hỏi trắc nghiệm 4 đáp án kèm giải thích tức thì.
           </p>
+        </div>
+        <div class="flex gap-2" style="flex-wrap:wrap;">
+          <button type="button" class="btn btn-accent" id="btn-hero-new-item">
+            + Tạo bài nghe mới
+          </button>
         </div>
       </section>
 
@@ -172,7 +179,7 @@ if (sessionUser) {
           <div id="cb-list-root"></div>
         </section>
 
-        <section class="card" aria-label="Chi tiết nội dung">
+        <section class="card" aria-label="Trình biên soạn nội dung">
           <div id="cb-editor-root"></div>
         </section>
       </div>
@@ -180,7 +187,7 @@ if (sessionUser) {
 
     bindTopEvents();
     renderActiveList();
-    renderActiveDetail();
+    renderActiveEditor();
   }
 
   function bindTopEvents() {
@@ -192,6 +199,11 @@ if (sessionUser) {
     document.getElementById("tab-btn-quiz")?.addEventListener("click", () => {
       state.activeTab = "quiz";
       renderPage();
+    });
+
+    document.getElementById("btn-hero-new-item")?.addEventListener("click", () => {
+      state.activeTab = "listening";
+      startNewLesson();
     });
 
     document.querySelectorAll("#cb-level-chips .chip").forEach((chip) => {
@@ -210,15 +222,6 @@ if (sessionUser) {
     });
   }
 
-  function resetFilters() {
-    state.filterLevel = "ALL";
-    state.showArchived = false;
-    state.searchQuery = "";
-    const topSearch = document.getElementById("topbar-search-input");
-    if (topSearch) topSearch.value = "";
-    renderPage();
-  }
-
   function renderActiveList() {
     const listRoot = document.getElementById("cb-list-root");
     if (!listRoot) return;
@@ -230,6 +233,18 @@ if (sessionUser) {
     }
   }
 
+  function renderActiveEditor() {
+    const editorRoot = document.getElementById("cb-editor-root");
+    if (!editorRoot) return;
+
+    if (state.activeTab === "listening") {
+      renderListeningEditor(editorRoot);
+    } else {
+      renderEmpty(editorRoot, "Trình soạn câu hỏi trắc nghiệm 4 đáp án sẽ được tích hợp ở bước tiếp theo.");
+    }
+  }
+
+  // ==================== TAB 1: LISTENING LESSONS ====================
   function renderListeningList(container) {
     const items = state.listeningLessons.filter((l) => {
       if (!state.showArchived && l.status === "archived") return false;
@@ -247,6 +262,7 @@ if (sessionUser) {
           <h2 class="card-title">Danh sách Bài nghe</h2>
           <p class="text-caption">${items.length} bài khớp bộ lọc</p>
         </div>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-new-lesson">+ Bài nghe</button>
       </div>
     `;
 
@@ -259,6 +275,7 @@ if (sessionUser) {
            <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-cb-filter">Xóa bộ lọc</button>
          </div>`
       );
+      document.getElementById("btn-new-lesson")?.addEventListener("click", startNewLesson);
       document.getElementById("btn-reset-cb-filter")?.addEventListener("click", resetFilters);
       return;
     }
@@ -268,7 +285,7 @@ if (sessionUser) {
       <div style="display:flex;flex-direction:column;gap:10px;">
         ${items
           .map((l) => {
-            const isSelected = String(l.id) === String(state.selectedLessonId);
+            const isSelected = !state.isCreatingLesson && String(l.id) === String(state.selectedLessonId);
             const isArchived = l.status === "archived";
             const statusBadge =
               l.status === "published"
@@ -302,59 +319,344 @@ if (sessionUser) {
       </div>
     `;
 
+    document.getElementById("btn-new-lesson")?.addEventListener("click", startNewLesson);
     container.querySelectorAll("[data-select-lesson]").forEach((el) => {
       el.addEventListener("click", () => {
+        state.isCreatingLesson = false;
         state.selectedLessonId = el.getAttribute("data-select-lesson");
         renderActiveList();
-        renderActiveDetail();
+        renderActiveEditor();
       });
     });
   }
 
-  function renderActiveDetail() {
-    const editorRoot = document.getElementById("cb-editor-root");
-    if (!editorRoot) return;
-
-    if (state.activeTab !== "listening") {
-      renderEmpty(editorRoot, "Chọn Tab 1 để xem danh sách bài luyện nghe.");
-      return;
-    }
-
-    const lesson = state.listeningLessons.find((l) => String(l.id) === String(state.selectedLessonId));
-    if (!lesson) {
-      renderEmpty(editorRoot, "Chọn một bài nghe ở cột bên trái để xem thông tin chi tiết.");
-      return;
-    }
-
-    editorRoot.innerHTML = `
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">${escapeHtml(lesson.title)}</h2>
-          <p class="text-caption">${escapeHtml(getTopicName(lesson.topicId))} · Trình độ ${escapeHtml(lesson.level)} · ${lesson.durationSec || 90}s</p>
-        </div>
-        <span class="badge badge-teal">${(lesson.blanks || []).length} blanks</span>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:12px;">
-        <div style="padding:14px;border-radius:var(--radius-md);background:var(--color-surface-subtle);border:1px solid var(--color-border);line-height:1.7;">
-          ${escapeHtml(lesson.transcript || "")}
-        </div>
-        <div class="flex gap-2" style="flex-wrap:wrap;">
-          ${(lesson.blanks || [])
-            .map((w, idx) => `<span class="badge badge-teal">#${idx + 1} ${escapeHtml(w)}</span>`)
-            .join("")}
-        </div>
-      </div>
-    `;
+  function startNewLesson() {
+    state.isCreatingLesson = true;
+    state.selectedLessonId = null;
+    renderActiveList();
+    renderActiveEditor();
   }
 
-  function escapeHtml(str) {
-    return String(str ?? "")
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;")
-      .replaceAll("'", "&#39;");
+  function buildEditableTranscript(lesson) {
+    if (!lesson) return "";
+    let text = lesson.transcript || "";
+    const blanks = Array.isArray(lesson.blanks) ? lesson.blanks : [];
+    if (!/\[[^\]]+\]/.test(text) && blanks.length > 0) {
+      for (const word of blanks) {
+        const escaped = String(word).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        text = text.replace(new RegExp(`\\b(${escaped})\\b`, "i"), "[$1]");
+      }
+    }
+    return text;
+  }
+
+  function parseTranscriptMarkup(rawText) {
+    const blanks = [];
+    const regex = /\[([^\[\]]+)\]/g;
+    let match;
+    while ((match = regex.exec(rawText)) !== null) {
+      const cleaned = match[1].trim();
+      if (cleaned) blanks.push(cleaned);
+    }
+    const cleanTranscript = rawText.replace(/\[([^\[\]]+)\]/g, "$1").trim();
+    return { cleanTranscript, blanks };
+  }
+
+  function renderListeningEditor(container) {
+    const lesson = state.isCreatingLesson
+      ? null
+      : state.listeningLessons.find((l) => String(l.id) === String(state.selectedLessonId));
+
+    const activeTopics = state.topics.filter((t) => t.status !== "archived");
+    const editableTranscript = lesson
+      ? buildEditableTranscript(lesson)
+      : "Good morning. May I see your [passport] and boarding [pass] before entering the [gate]?";
+
+    const isArchived = lesson?.status === "archived";
+
+    container.innerHTML = `
+      <div class="card-header" style="flex-wrap:wrap;">
+        <div>
+          <h2 class="card-title">
+            ${lesson ? `Biên soạn: ${escapeHtml(lesson.title)}` : "Tạo bài luyện nghe mới"}
+          </h2>
+          <p class="text-caption">Dùng cú pháp <code>[từ_cần_điền]</code> trong Transcript để tự động tạo chỗ trống</p>
+        </div>
+        ${
+          lesson
+            ? `<div class="flex gap-2">
+                 ${
+                   isArchived
+                     ? `<button type="button" class="btn btn-primary btn-sm" id="btn-restore-lesson">Khôi phục</button>`
+                     : `<button type="button" class="btn btn-danger-soft btn-sm" id="btn-archive-lesson">Lưu trữ (Archive)</button>`
+                 }
+               </div>`
+            : ""
+        }
+      </div>
+
+      <form id="form-listening" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="ls-title">
+            Tiêu đề bài nghe <span style="color:var(--color-danger);">*</span>
+          </label>
+          <input class="form-control" id="ls-title" type="text" value="${escapeAttr(lesson?.title || "")}" placeholder="VD: Đoạn hội thoại tại sân bay quốc tế" required />
+          <div class="form-error hidden" id="err-ls-title"></div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="ls-topic">Chủ đề</label>
+            <select class="form-select" id="ls-topic">
+              ${activeTopics
+                .map(
+                  (t) =>
+                    `<option value="${t.id}" ${String(lesson?.topicId) === String(t.id) ? "selected" : ""}>${escapeHtml(t.name)} (${escapeHtml(t.level)})</option>`
+                )
+                .join("")}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="ls-level">Cấp độ CEFR</label>
+            <select class="form-select" id="ls-level">
+              ${["A1", "A2", "B1", "B2", "C1", "C2"]
+                .map((lv) => `<option value="${lv}" ${(lesson?.level || "B1") === lv ? "selected" : ""}>${lv}</option>`)
+                .join("")}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="ls-audio">Đường dẫn Audio (mô phỏng)</label>
+            <input class="form-control" id="ls-audio" type="text" value="${escapeAttr(lesson?.audioUrl || "assets/audio/lesson-new.mp3")}" placeholder="assets/audio/lesson1.mp3" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="ls-duration">Thời lượng (giây)</label>
+            <input class="form-control" id="ls-duration" type="number" min="15" max="600" value="${lesson?.durationSec || 95}" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <label class="form-label" for="ls-transcript" style="margin:0;">
+              Transcript có đánh dấu chỗ trống <code>[blank]</code> <span style="color:var(--color-danger);">*</span>
+            </label>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-tts-preview" style="min-height:30px;padding:0 10px;font-size:12px;">
+              🔊 Đọc thử TTS
+            </button>
+          </div>
+          <textarea class="form-textarea" id="ls-transcript" rows="4" required>${escapeHtml(editableTranscript)}</textarea>
+          <div class="form-error hidden" id="err-ls-transcript"></div>
+        </div>
+
+        <!-- Live Extracted Blanks & Student Preview -->
+        <div
+          style="padding:14px;border-radius:var(--radius-md);background:var(--color-surface-subtle);border:1px solid var(--color-border);margin-bottom:16px;"
+        >
+          <div style="font-size:12px;font-weight:700;color:var(--color-text-muted);margin-bottom:8px;text-transform:uppercase;">
+            Mảng blanks[] tự động trích xuất
+          </div>
+          <div class="flex gap-2 mb-3" id="ls-blanks-badges" style="flex-wrap:wrap;"></div>
+
+          <div style="font-size:12px;font-weight:700;color:var(--color-text-muted);margin-bottom:6px;text-transform:uppercase;">
+            Xem trước giao diện điền từ của Sinh viên
+          </div>
+          <div id="ls-student-preview" style="font-size:14px;line-height:2;color:var(--color-ink);"></div>
+        </div>
+
+        <div class="form-row" style="align-items:end;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="ls-status">Trạng thái phát hành</label>
+            <select class="form-select" id="ls-status">
+              <option value="published" ${(lesson?.status || "published") === "published" ? "selected" : ""}>Xuất bản (Published)</option>
+              <option value="draft" ${lesson?.status === "draft" ? "selected" : ""}>Bản nháp (Draft)</option>
+            </select>
+          </div>
+
+          <div class="flex gap-2" style="justify-content:flex-end;">
+            <button type="submit" class="btn btn-primary" id="btn-save-lesson">
+              ${lesson ? "Lưu thay đổi bài nghe" : "Tạo bài nghe mới"}
+            </button>
+          </div>
+        </div>
+      </form>
+    `;
+
+    const transcriptInput = document.getElementById("ls-transcript");
+    const updatePreview = () => {
+      const raw = transcriptInput.value;
+      const { blanks } = parseTranscriptMarkup(raw);
+      const badgesEl = document.getElementById("ls-blanks-badges");
+      const previewEl = document.getElementById("ls-student-preview");
+
+      if (blanks.length === 0) {
+        badgesEl.innerHTML = `<span class="badge badge-danger">Chưa có từ nào trong ngoặc [word]</span>`;
+      } else {
+        badgesEl.innerHTML = blanks
+          .map((w, i) => `<span class="badge badge-teal">#${i + 1}: ${escapeHtml(w)}</span>`)
+          .join("");
+      }
+
+      const previewHtml = escapeHtml(raw).replace(
+        /\[([^\[\]]+)\]/g,
+        (_, w) =>
+          `<input type="text" class="blank-input" placeholder="${escapeAttr(w.trim())}" style="display:inline-block;width:110px;padding:2px 8px;margin:0 4px;border:1.5px dashed var(--color-primary);border-radius:6px;background:var(--color-surface);color:var(--color-primary);font-size:13px;" readonly />`
+      );
+      previewEl.innerHTML = previewHtml || `<span style="color:var(--color-text-muted);">Nhập nội dung Transcript để xem trước...</span>`;
+    };
+
+    transcriptInput?.addEventListener("input", updatePreview);
+    updatePreview();
+
+    document.getElementById("btn-tts-preview")?.addEventListener("click", () => {
+      const { cleanTranscript } = parseTranscriptMarkup(transcriptInput.value);
+      if (!cleanTranscript) return;
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(cleanTranscript);
+        u.lang = "en-US";
+        u.rate = 0.95;
+        window.speechSynthesis.speak(u);
+        showToast("Đang đọc mẫu Transcript (TTS)...", "success");
+      } else {
+        showToast("Trình duyệt không hỗ trợ đọc mẫu TTS.", "error");
+      }
+    });
+
+    document.getElementById("btn-archive-lesson")?.addEventListener("click", async () => {
+      if (!lesson) return;
+      try {
+        const updated = await api.archive("listeningLessons", lesson.id);
+        const idx = state.listeningLessons.findIndex((l) => String(l.id) === String(lesson.id));
+        if (idx !== -1 && updated) state.listeningLessons[idx] = updated;
+        showToast("Đã lưu trữ bài nghe (Archive).", "success");
+        renderPage();
+      } catch {
+        showToast("Không thể lưu trữ bài nghe.", "error");
+      }
+    });
+
+    document.getElementById("btn-restore-lesson")?.addEventListener("click", async () => {
+      if (!lesson) return;
+      try {
+        const updated = await api.update("listeningLessons", lesson.id, { status: "published" });
+        const idx = state.listeningLessons.findIndex((l) => String(l.id) === String(lesson.id));
+        if (idx !== -1 && updated) state.listeningLessons[idx] = updated;
+        showToast("Đã khôi phục bài nghe.", "success");
+        renderPage();
+      } catch {
+        showToast("Không thể khôi phục bài nghe.", "error");
+      }
+    });
+
+    document.getElementById("form-listening")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearErrors(e.currentTarget);
+
+      const title = document.getElementById("ls-title").value.trim();
+      const topicId = Number(document.getElementById("ls-topic").value);
+      const level = document.getElementById("ls-level").value;
+      const audioUrl = document.getElementById("ls-audio").value.trim() || "assets/audio/lesson.mp3";
+      const durationSec = Number(document.getElementById("ls-duration").value) || 90;
+      const status = document.getElementById("ls-status").value;
+      const { cleanTranscript, blanks } = parseTranscriptMarkup(transcriptInput.value);
+
+      let valid = true;
+      if (!title || title.length < 3) {
+        setFieldError("ls-title", "err-ls-title", "Tiêu đề bài nghe tối thiểu 3 ký tự.");
+        valid = false;
+      }
+      if (!cleanTranscript) {
+        setFieldError("ls-transcript", "err-ls-transcript", "Vui lòng nhập nội dung Transcript.");
+        valid = false;
+      } else if (blanks.length === 0) {
+        setFieldError(
+          "ls-transcript",
+          "err-ls-transcript",
+          "Cần đánh dấu ít nhất 1 từ cần điền bằng ngoặc vuông, ví dụ [passport]."
+        );
+        valid = false;
+      }
+      if (!valid) return;
+
+      const btn = document.getElementById("btn-save-lesson");
+      btn.disabled = true;
+      btn.textContent = "Đang lưu...";
+
+      const payload = {
+        topicId,
+        title,
+        level,
+        audioUrl,
+        durationSec,
+        transcript: cleanTranscript,
+        blanks,
+        questions: blanks.map((_, idx) => idx + 1),
+        status,
+      };
+
+      try {
+        if (lesson) {
+          const updated = await api.update("listeningLessons", lesson.id, payload);
+          const idx = state.listeningLessons.findIndex((l) => String(l.id) === String(lesson.id));
+          if (idx !== -1 && updated) state.listeningLessons[idx] = updated;
+          showToast(`Đã cập nhật bài nghe (${blanks.length} blanks)!`, "success");
+        } else {
+          const created = await api.create("listeningLessons", payload);
+          state.listeningLessons.push(created);
+          state.isCreatingLesson = false;
+          state.selectedLessonId = created.id;
+          showToast(`Đã tạo bài nghe mới (${blanks.length} blanks)!`, "success");
+        }
+        renderPage();
+      } catch {
+        showToast("Không thể lưu bài nghe. Vui lòng thử lại.", "error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+
+  function resetFilters() {
+    state.filterLevel = "ALL";
+    state.searchQuery = "";
+    state.showArchived = false;
+    const gSearch = document.getElementById("lf-global-search");
+    if (gSearch) gSearch.value = "";
+    renderPage();
+  }
+
+  function setFieldError(inputId, errId, msg) {
+    document.getElementById(inputId)?.classList.add("is-invalid");
+    const el = document.getElementById(errId);
+    if (el) {
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+  }
+
+  function clearErrors(formEl) {
+    formEl?.querySelectorAll(".is-invalid").forEach((el) => el.classList.remove("is-invalid"));
+    formEl?.querySelectorAll(".form-error").forEach((el) => {
+      el.textContent = "";
+      el.classList.add("hidden");
+    });
   }
 
   loadContent();
+}
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function escapeAttr(str) {
+  return escapeHtml(str).replace(/'/g, "&#39;");
 }
