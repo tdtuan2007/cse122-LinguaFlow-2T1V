@@ -697,9 +697,13 @@ if (sessionUser) {
       container.innerHTML = headerHtml + `<div id="cb-quiz-empty-slot"></div>`;
       renderEmpty(
         document.getElementById("cb-quiz-empty-slot"),
-        `Chưa có bộ Quiz nào khớp bộ lọc.`
+        `Chưa có bộ Quiz nào khớp bộ lọc.
+         <div style="margin-top:10px;">
+           <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-cb-filter">Xóa bộ lọc</button>
+         </div>`
       );
       document.getElementById("btn-new-quiz")?.addEventListener("click", startNewQuiz);
+      document.getElementById("btn-reset-cb-filter")?.addEventListener("click", resetFilters);
       return;
     }
 
@@ -977,6 +981,8 @@ if (sessionUser) {
     document.getElementById("form-quiz")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       clearErrors(e.currentTarget);
+      const qErrBox = document.getElementById("qz-questions-error");
+      qErrBox.classList.add("hidden");
 
       const title = document.getElementById("qz-title").value.trim();
       const topicId = Number(document.getElementById("qz-topic").value);
@@ -994,12 +1000,17 @@ if (sessionUser) {
       for (let i = 0; i < questions.length; i++) {
         const q = questions[i];
         if (!q.question || q.options.some((opt) => !opt) || !q.explanation) {
-          showToast(`Câu ${i + 1} chưa đủ thông tin hoặc thiếu giải thích.`, "error");
+          qErrBox.textContent = `Câu ${i + 1}: Vui lòng điền đủ nội dung câu hỏi, cả 4 đáp án A/B/C/D và phần giải thích (explanation).`;
+          qErrBox.classList.remove("hidden");
           valid = false;
           break;
         }
       }
       if (!valid) return;
+
+      const btn = document.getElementById("btn-save-quiz");
+      btn.disabled = true;
+      btn.textContent = "Đang lưu...";
 
       const payload = { topicId, title, level, durationMinutes, status, questions };
 
@@ -1021,6 +1032,8 @@ if (sessionUser) {
         renderPage();
       } catch {
         showToast("Không thể lưu bộ Quiz. Vui lòng thử lại.", "error");
+      } finally {
+        btn.disabled = false;
       }
     });
   }
