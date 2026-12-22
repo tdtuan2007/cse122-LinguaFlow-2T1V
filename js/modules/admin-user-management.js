@@ -4,6 +4,7 @@ import {
   renderLoading,
   renderEmpty,
   renderError,
+  showToast,
 } from "../main.js";
 import { renderAppShell, getInitials } from "./layout.js";
 
@@ -12,6 +13,9 @@ const ROLE_META = {
   teacher: { label: "Giảng viên", badgeClass: "badge-info" },
   admin: { label: "Quản trị viên", badgeClass: "badge-amber" },
 };
+
+const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const sessionUser = requireRole(["admin"]);
 
@@ -24,6 +28,7 @@ if (sessionUser) {
     roleFilter: "all",
     statusFilter: initialStatus,
     searchTerm: "",
+    editingUser: null,
   };
 
   renderAppShell({
@@ -107,15 +112,77 @@ if (sessionUser) {
               <option value="active" ${state.statusFilter === "active" ? "selected" : ""}>Đang hoạt động</option>
               <option value="disabled" ${state.statusFilter === "disabled" ? "selected" : ""}>Đang tạm khóa</option>
             </select>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-open-create">+ Thêm tài khoản</button>
           </div>
         </div>
 
         <div id="users-table-host"></div>
       </section>
+
+      <!-- Create / Edit User Modal -->
+      <div class="modal-backdrop" id="user-form-modal" role="dialog" aria-modal="true" aria-labelledby="modal-user-title">
+        <div class="modal">
+          <div class="modal-header">
+            <h2 class="text-h3" id="modal-user-title">Thêm tài khoản mới</h2>
+            <button type="button" class="icon-btn" id="btn-close-form-modal" aria-label="Đóng hộp thoại">✕</button>
+          </div>
+          <form id="user-modal-form" novalidate>
+            <div class="form-group">
+              <label class="form-label" for="u-name">Họ và tên <span style="color:var(--color-danger);">*</span></label>
+              <input class="form-control" id="u-name" type="text" placeholder="Ví dụ: Nguyễn Minh Quân" required />
+              <div class="form-error hidden" id="err-u-name"></div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="u-email">Email tài khoản <span style="color:var(--color-danger);">*</span></label>
+              <input class="form-control" id="u-email" type="email" placeholder="ten.sv@linguaflow.edu.vn" required />
+              <div class="form-error hidden" id="err-u-email"></div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="u-password" id="lbl-u-password">Mật khẩu <span style="color:var(--color-danger);">*</span></label>
+              <input class="form-control" id="u-password" type="password" placeholder="Tối thiểu 6 ký tự" />
+              <div class="form-hint" id="hint-u-password">Dùng để đăng nhập tại trang login.html.</div>
+              <div class="form-error hidden" id="err-u-password"></div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="u-role">Vai trò hệ thống</label>
+                <select class="form-select" id="u-role">
+                  <option value="student">Sinh viên (student)</option>
+                  <option value="teacher">Giảng viên (teacher)</option>
+                  <option value="admin">Quản trị viên (admin)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="u-level">Cấp độ CEFR</label>
+                <select class="form-select" id="u-level">
+                  ${LEVELS.map((lv) => `<option value="${lv}">${lv}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="u-status">Trạng thái tài khoản</label>
+              <select class="form-select" id="u-status">
+                <option value="active">Đang hoạt động (active)</option>
+                <option value="disabled">Tạm khóa đăng nhập (disabled)</option>
+              </select>
+              <div class="form-error hidden" id="err-u-status"></div>
+            </div>
+
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-form">Hủy</button>
+              <button type="submit" class="btn btn-primary btn-sm" id="btn-submit-user">Lưu tài khoản</button>
+            </div>
+          </form>
+        </div>
+      </div>
     `;
 
     renderUsersTable();
-    bindFilterEvents();
+    bindPageEvents();
   }
 
   function renderUsersTable() {
@@ -148,6 +215,7 @@ if (sessionUser) {
               <th>Cấp độ</th>
               <th>Tiến độ học</th>
               <th>Trạng thái</th>
+              <th style="text-align:right;">Hành động</th>
             </tr>
           </thead>
           <tbody>
@@ -183,6 +251,9 @@ if (sessionUser) {
                           : '<span class="badge badge-success">Hoạt động</span>'
                       }
                     </td>
+                    <td style="text-align:right;white-space:nowrap;">
+                      <button type="button" class="btn btn-secondary btn-sm" data-edit-id="${u.id}">Sửa</button>
+                    </td>
                   </tr>
                 `;
               })
@@ -191,9 +262,16 @@ if (sessionUser) {
         </table>
       </div>
     `;
+
+    host.querySelectorAll("[data-edit-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const found = state.users.find((u) => String(u.id) === String(btn.dataset.editId));
+        if (found) openUserModal(found);
+      });
+    });
   }
 
-  function bindFilterEvents() {
+  function bindPageEvents() {
     root.querySelectorAll("[data-role]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.roleFilter = btn.dataset.role;
@@ -208,6 +286,167 @@ if (sessionUser) {
     statusSel.addEventListener("change", () => {
       state.statusFilter = statusSel.value;
       renderUsersTable();
+    });
+
+    document.getElementById("btn-open-create").addEventListener("click", () => openUserModal(null));
+    document.getElementById("btn-close-form-modal").addEventListener("click", closeUserModal);
+    document.getElementById("btn-cancel-form").addEventListener("click", closeUserModal);
+    document.getElementById("user-form-modal").addEventListener("click", (e) => {
+      if (e.target.id === "user-form-modal") closeUserModal();
+    });
+
+    document.getElementById("user-modal-form").addEventListener("submit", handleUserFormSubmit);
+  }
+
+  function openUserModal(user) {
+    state.editingUser = user;
+    const modal = document.getElementById("user-form-modal");
+    const title = document.getElementById("modal-user-title");
+    const pwLabel = document.getElementById("lbl-u-password");
+    const pwHint = document.getElementById("hint-u-password");
+
+    clearAllFormErrors();
+
+    if (user) {
+      title.textContent = `Chỉnh sửa tài khoản #${user.id}`;
+      document.getElementById("u-name").value = user.name || "";
+      document.getElementById("u-email").value = user.email || "";
+      document.getElementById("u-password").value = "";
+      document.getElementById("u-role").value = user.role || "student";
+      document.getElementById("u-level").value = user.level || "B1";
+      document.getElementById("u-status").value = user.status === "disabled" ? "disabled" : "active";
+      pwLabel.innerHTML = `Mật khẩu mới <span class="text-caption">(để trống nếu giữ nguyên)</span>`;
+      pwHint.textContent = "Chỉ nhập khi cần đặt lại mật khẩu cho tài khoản này.";
+    } else {
+      title.textContent = "Thêm tài khoản mới";
+      document.getElementById("user-modal-form").reset();
+      document.getElementById("u-role").value = "student";
+      document.getElementById("u-level").value = "B1";
+      document.getElementById("u-status").value = "active";
+      pwLabel.innerHTML = `Mật khẩu <span style="color:var(--color-danger);">*</span>`;
+      pwHint.textContent = "Mật khẩu tối thiểu 6 ký tự dùng để đăng nhập.";
+    }
+
+    modal.classList.add("is-open");
+    document.getElementById("u-name").focus();
+  }
+
+  function closeUserModal() {
+    document.getElementById("user-form-modal").classList.remove("is-open");
+    state.editingUser = null;
+  }
+
+  async function handleUserFormSubmit(e) {
+    e.preventDefault();
+    clearAllFormErrors();
+
+    const nameEl = document.getElementById("u-name");
+    const emailEl = document.getElementById("u-email");
+    const pwEl = document.getElementById("u-password");
+    const roleEl = document.getElementById("u-role");
+    const levelEl = document.getElementById("u-level");
+    const statusEl = document.getElementById("u-status");
+
+    const name = nameEl.value.trim();
+    const email = emailEl.value.trim().toLowerCase();
+    const password = pwEl.value;
+    const role = roleEl.value;
+    const level = levelEl.value;
+    const status = statusEl.value;
+
+    let ok = true;
+    if (name.length < 3) {
+      setFieldError(nameEl, "err-u-name", "Họ và tên phải có ít nhất 3 ký tự.");
+      ok = false;
+    }
+
+    if (!EMAIL_REGEX.test(email)) {
+      setFieldError(emailEl, "err-u-email", "Email không đúng định dạng hợp lệ.");
+      ok = false;
+    } else {
+      const duplicate = state.users.find(
+        (u) =>
+          u.email.toLowerCase() === email &&
+          (!state.editingUser || String(u.id) !== String(state.editingUser.id))
+      );
+      if (duplicate) {
+        setFieldError(emailEl, "err-u-email", "Email này đã tồn tại trên hệ thống.");
+        ok = false;
+      }
+    }
+
+    if (!state.editingUser && password.length < 6) {
+      setFieldError(pwEl, "err-u-password", "Mật khẩu tạo mới phải từ 6 ký tự trở lên.");
+      ok = false;
+    } else if (state.editingUser && password.length > 0 && password.length < 6) {
+      setFieldError(pwEl, "err-u-password", "Mật khẩu mới phải từ 6 ký tự trở lên.");
+      ok = false;
+    }
+
+    if (
+      state.editingUser &&
+      String(state.editingUser.id) === String(sessionUser.id) &&
+      status === "disabled"
+    ) {
+      setFieldError(statusEl, "err-u-status", "Không thể tự khóa tài khoản Quản trị viên đang đăng nhập.");
+      ok = false;
+    }
+
+    if (!ok) return;
+
+    const submitBtn = document.getElementById("btn-submit-user");
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Đang lưu...";
+
+    try {
+      if (state.editingUser) {
+        const patch = { name, email, role, level, status };
+        if (password) patch.password = password;
+        await api.update("users", state.editingUser.id, patch);
+        showToast(`Đã cập nhật tài khoản ${name}!`, "success");
+      } else {
+        await api.create("users", {
+          name,
+          email,
+          password,
+          role,
+          level,
+          streak: 0,
+          learnedCount: 0,
+          status,
+        });
+        showToast(`Đã tạo tài khoản ${name} thành công!`, "success");
+      }
+
+      closeUserModal();
+      await loadUsers();
+    } catch {
+      showToast("Không thể lưu tài khoản. Vui lòng thử lại!", "error");
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Lưu tài khoản";
+    }
+  }
+
+  function setFieldError(input, errId, msg) {
+    input.classList.add("is-invalid");
+    const errEl = document.getElementById(errId);
+    if (errEl) {
+      errEl.textContent = msg;
+      errEl.classList.remove("hidden");
+    }
+  }
+
+  function clearAllFormErrors() {
+    ["u-name", "u-email", "u-password", "u-status"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove("is-invalid");
+    });
+    ["err-u-name", "err-u-email", "err-u-password", "err-u-status"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.textContent = "";
+        el.classList.add("hidden");
+      }
     });
   }
 
