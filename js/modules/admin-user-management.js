@@ -29,6 +29,7 @@ if (sessionUser) {
     statusFilter: initialStatus,
     searchTerm: "",
     editingUser: null,
+    confirmUser: null,
   };
 
   renderAppShell({
@@ -62,6 +63,7 @@ if (sessionUser) {
     const locked = state.users.filter((u) => u.status === "disabled").length;
 
     root.innerHTML = `
+      <!-- KPI Summary -->
       <section class="kpi-grid" aria-label="Thống kê tài khoản">
         <article class="kpi-card">
           <div>
@@ -97,6 +99,7 @@ if (sessionUser) {
         </article>
       </section>
 
+      <!-- Main Table Card -->
       <section class="card">
         <div class="filter-bar">
           <div class="chip-group" role="tablist" aria-label="Lọc theo vai trò">
@@ -179,6 +182,21 @@ if (sessionUser) {
           </form>
         </div>
       </div>
+
+      <!-- Lock / Unlock Confirmation Modal -->
+      <div class="modal-backdrop" id="user-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <div class="modal" style="max-width:440px;">
+          <div class="modal-header">
+            <h2 class="text-h3" id="confirm-title">Xác nhận đổi trạng thái</h2>
+            <button type="button" class="icon-btn" id="btn-close-confirm" aria-label="Đóng">✕</button>
+          </div>
+          <p class="text-body text-muted" id="confirm-desc"></p>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-confirm">Hủy bỏ</button>
+            <button type="button" class="btn btn-danger btn-sm" id="btn-do-confirm">Xác nhận</button>
+          </div>
+        </div>
+      </div>
     `;
 
     renderUsersTable();
@@ -253,6 +271,13 @@ if (sessionUser) {
                     </td>
                     <td style="text-align:right;white-space:nowrap;">
                       <button type="button" class="btn btn-secondary btn-sm" data-edit-id="${u.id}">Sửa</button>
+                      ${
+                        isSelf
+                          ? `<button type="button" class="btn btn-ghost btn-sm" disabled title="Không thể tự khóa tài khoản đang đăng nhập">Khóa</button>`
+                          : isLocked
+                            ? `<button type="button" class="btn btn-primary btn-sm" data-toggle-id="${u.id}">Mở khóa</button>`
+                            : `<button type="button" class="btn btn-danger-soft btn-sm" data-toggle-id="${u.id}">Khóa</button>`
+                      }
                     </td>
                   </tr>
                 `;
@@ -267,6 +292,13 @@ if (sessionUser) {
       btn.addEventListener("click", () => {
         const found = state.users.find((u) => String(u.id) === String(btn.dataset.editId));
         if (found) openUserModal(found);
+      });
+    });
+
+    host.querySelectorAll("[data-toggle-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const found = state.users.find((u) => String(u.id) === String(btn.dataset.toggleId));
+        if (found) openConfirmModal(found);
       });
     });
   }
@@ -295,7 +327,14 @@ if (sessionUser) {
       if (e.target.id === "user-form-modal") closeUserModal();
     });
 
+    document.getElementById("btn-close-confirm").addEventListener("click", closeConfirmModal);
+    document.getElementById("btn-cancel-confirm").addEventListener("click", closeConfirmModal);
+    document.getElementById("user-confirm-modal").addEventListener("click", (e) => {
+      if (e.target.id === "user-confirm-modal") closeConfirmModal();
+    });
+
     document.getElementById("user-modal-form").addEventListener("submit", handleUserFormSubmit);
+    document.getElementById("btn-do-confirm").addEventListener("click", handleConfirmToggle);
   }
 
   function openUserModal(user) {
@@ -424,6 +463,57 @@ if (sessionUser) {
       showToast("Không thể lưu tài khoản. Vui lòng thử lại!", "error");
       submitBtn.disabled = false;
       submitBtn.textContent = "Lưu tài khoản";
+    }
+  }
+
+  function openConfirmModal(user) {
+    state.confirmUser = user;
+    const isLocked = user.status === "disabled";
+    const title = document.getElementById("confirm-title");
+    const desc = document.getElementById("confirm-desc");
+    const btn = document.getElementById("btn-do-confirm");
+
+    if (isLocked) {
+      title.textContent = "Mở khóa tài khoản?";
+      desc.textContent = `Tài khoản "${user.name}" (${user.email}) sẽ được khôi phục sang trạng thái hoạt động (active) và có thể đăng nhập lại ngay.`;
+      btn.className = "btn btn-primary btn-sm";
+      btn.textContent = "Mở khóa ngay";
+    } else {
+      title.textContent = "Tạm khóa tài khoản?";
+      desc.textContent = `Tài khoản "${user.name}" (${user.email}) sẽ chuyển sang trạng thái tạm khóa (disabled) và bị chặn đăng nhập tại login.html. Dữ liệu học tập vẫn được bảo toàn.`;
+      btn.className = "btn btn-danger btn-sm";
+      btn.textContent = "Xác nhận khóa";
+    }
+
+    document.getElementById("user-confirm-modal").classList.add("is-open");
+  }
+
+  function closeConfirmModal() {
+    document.getElementById("user-confirm-modal").classList.remove("is-open");
+    state.confirmUser = null;
+  }
+
+  async function handleConfirmToggle() {
+    const target = state.confirmUser;
+    if (!target) return;
+
+    const nextStatus = target.status === "disabled" ? "active" : "disabled";
+    const btn = document.getElementById("btn-do-confirm");
+    btn.disabled = true;
+
+    try {
+      await api.update("users", target.id, { status: nextStatus });
+      closeConfirmModal();
+      showToast(
+        nextStatus === "disabled"
+          ? `Đã tạm khóa tài khoản ${target.email}.`
+          : `Đã mở khóa tài khoản ${target.email}!`,
+        "success"
+      );
+      await loadUsers();
+    } catch {
+      showToast("Không thể đổi trạng thái tài khoản!", "error");
+      btn.disabled = false;
     }
   }
 
