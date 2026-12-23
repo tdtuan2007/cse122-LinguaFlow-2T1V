@@ -112,14 +112,14 @@ if (sessionUser) {
             <p>${user.email} · Tham gia từ ${formatDate(user.createdAt)}</p>
           </div>
         </div>
-        <div class="flex gap-3" style="flex-wrap:wrap;">
+        <div class="flex gap-3" style="flex-wrap:nowrap;flex-shrink:0;">
           <div style="background:rgba(255,255,255,0.12);border:1px solid rgba(94,234,212,0.35);border-radius:14px;padding:12px 16px;text-align:center;min-width:118px;">
-            <div style="font-size:22px;font-weight:800;color:#5eead4;">${stats.first.value}</div>
-            <div style="font-size:11.5px;color:#ccfbf1;">${stats.first.label}</div>
+            <div style="font-size:22px;font-weight:800;color:#5eead4;white-space:nowrap;">${stats.first.value}</div>
+            <div style="font-size:11.5px;color:#ccfbf1;white-space:nowrap;">${stats.first.label}</div>
           </div>
           <div style="background:rgba(255,255,255,0.12);border:1px solid rgba(251,191,36,0.45);border-radius:14px;padding:12px 16px;text-align:center;min-width:118px;">
-            <div style="font-size:22px;font-weight:800;color:#fbbf24;">${stats.second.value}</div>
-            <div style="font-size:11.5px;color:#fef3c7;">${stats.second.label}</div>
+            <div style="font-size:22px;font-weight:800;color:#fbbf24;white-space:nowrap;">${stats.second.value}</div>
+            <div style="font-size:11.5px;color:#fef3c7;white-space:nowrap;">${stats.second.label}</div>
           </div>
         </div>
       </section>
