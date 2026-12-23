@@ -1004,3 +1004,338 @@
     flex: 1;
   }
 }
+
+
+/* ==========================================================================
+   TASK-06: Student Dashboard Layout, Charts & Responsive
+   SV1 — Nguyễn Hoàng Tùng (2551271233)
+   ========================================================================== */
+
+/* Student Dashboard Top Grid */
+.sd-top-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1.85fr;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.sd-goal-hero {
+  background: linear-gradient(145deg, #042f2e 0%, #0f766e 65%, #115e59 100%);
+  color: #ffffff;
+  border-radius: var(--radius-xl);
+  padding: 22px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  box-shadow: var(--shadow-md);
+}
+
+.sd-goal-copy {
+  min-width: 0;
+}
+
+.sd-goal-title {
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 800;
+  color: #ffffff;
+  margin-top: 10px;
+}
+
+.sd-goal-sub {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #ccfbf1;
+  margin-top: 6px;
+}
+
+.sd-ring-wrap {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+}
+
+.sd-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.sd-ring-center strong {
+  font-size: 20px;
+  line-height: 1.1;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.sd-ring-center span {
+  font-size: 10.5px;
+  color: #99f6e4;
+}
+
+.sd-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sd-streak-kpi {
+  border-color: rgba(217, 119, 6, 0.45);
+  background: linear-gradient(180deg, var(--color-surface) 0%, var(--color-accent-soft) 165%);
+}
+
+[data-theme="dark"] .sd-streak-kpi {
+  background: linear-gradient(180deg, var(--color-surface) 0%, rgba(217, 119, 6, 0.18) 100%);
+}
+
+/* Charts Column */
+.sd-charts-col {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.sd-bar-chart {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 6px 6px;
+  align-items: end;
+}
+
+.sd-bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  padding: 6px 4px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background var(--transition), border-color var(--transition);
+}
+
+.sd-bar-col:hover,
+.sd-bar-col.is-selected {
+  background: var(--color-primary-bg);
+  border-color: var(--color-border-strong);
+}
+
+.sd-bar-val {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.sd-bar-track {
+  width: 100%;
+  max-width: 42px;
+  height: 136px;
+  border-radius: 10px;
+  background: var(--color-surface-subtle);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.sd-bar-fill {
+  width: 100%;
+  border-radius: 10px 10px 4px 4px;
+  background: linear-gradient(180deg, #0d9488 0%, #0f766e 100%);
+  transition: height 0.3s ease;
+}
+
+.sd-bar-fill.is-peak {
+  background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+}
+
+.sd-bar-day {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+
+.sd-bar-day.is-peak {
+  color: var(--color-accent);
+}
+
+.sd-streak-strip {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sd-streak-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sd-day-pill {
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.sd-day-pill.is-done {
+  background: var(--color-success-soft);
+  border-color: rgba(22, 163, 74, 0.35);
+  color: var(--color-success);
+}
+
+/* Quiz Line Chart */
+.sd-line-chart-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.sd-line-svg {
+  width: 100%;
+  height: auto;
+  min-height: 130px;
+}
+
+.sd-svg-label {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--color-text-muted);
+}
+
+/* Recent Activity Logs */
+.sd-log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sd-log-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  font-size: 13.5px;
+}
+
+/* Right Assignments Panel */
+.sd-asg-panel {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+}
+
+.sd-asg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sd-asg-card {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sd-asg-pending {
+  border-color: rgba(217, 119, 6, 0.45);
+  background: var(--color-accent-soft);
+}
+
+.sd-asg-graded {
+  border-color: var(--color-border-strong);
+  background: var(--color-primary-bg);
+}
+
+[data-theme="dark"] .sd-asg-pending {
+  background: rgba(217, 119, 6, 0.14);
+}
+
+.sd-asg-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--color-ink);
+}
+
+.sd-asg-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.sd-asg-link {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.sd-asg-feedback {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--color-border-strong);
+  font-style: italic;
+}
+
+/* Student Dashboard Responsive Breakpoints */
+@media (max-width: 1180px) {
+  .sd-top-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .sd-kpi-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sd-goal-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .sd-bar-chart {
+    gap: 4px;
+    padding: 8px 0 4px;
+  }
+
+  .sd-bar-track {
+    height: 110px;
+  }
+
+  .sd-bar-day,
+  .sd-bar-val {
+    font-size: 10.5px;
+  }
+}
