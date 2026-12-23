@@ -36,7 +36,12 @@ function getSavedConfigSummary() {
 const sessionUser = requireRole(["admin"]);
 
 if (sessionUser) {
-  let topics = [];
+  const state = {
+    topics: [],
+    vocabSets: [],
+    listeningLessons: [],
+    quizzes: [],
+  };
 
   renderAppShell({
     role: "admin",
@@ -48,28 +53,38 @@ if (sessionUser) {
 
   const root = document.getElementById("admin-config-root");
 
-  async function loadSummary() {
+  async function loadData() {
     renderLoading(root);
     try {
-      topics = await api.getAll("topics");
-      renderKpiOverview();
+      const [topics, vocabSets, listeningLessons, quizzes] = await Promise.all([
+        api.getAll("topics"),
+        api.getAll("vocabSets"),
+        api.getAll("listeningLessons"),
+        api.getAll("quizzes"),
+      ]);
+      state.topics = topics;
+      state.vocabSets = vocabSets;
+      state.listeningLessons = listeningLessons;
+      state.quizzes = quizzes;
+      renderPage();
     } catch {
-      renderError(root, loadSummary);
+      renderError(root, loadData);
     }
   }
 
-  function renderKpiOverview() {
-    const activeTopics = topics.filter((t) => t.status !== "archived").length;
-    const archivedTopics = topics.length - activeTopics;
+  function renderPage() {
+    const activeTopics = state.topics.filter((t) => t.status !== "archived").length;
+    const archivedTopics = state.topics.length - activeTopics;
     const summary = getSavedConfigSummary();
 
     root.innerHTML = `
+      <!-- 4 KPI Cards -->
       <section class="kpi-grid" aria-label="Tổng quan cấu hình">
         <article class="kpi-card">
           <div>
             <div class="kpi-label">Chủ đề đang mở</div>
             <div class="kpi-value">${activeTopics}</div>
-            <div class="kpi-meta">Tổng ${topics.length} chủ đề trong db.json</div>
+            <div class="kpi-meta">Tổng ${state.topics.length} chủ đề trong db.json</div>
           </div>
           <span class="kpi-icon">CD</span>
         </article>
@@ -102,17 +117,80 @@ if (sessionUser) {
         </article>
       </section>
 
-      <section class="card">
-        <div class="card-header">
+      <!-- Section 1: Topics List -->
+      <section class="card mb-4">
+        <div class="card-header" style="flex-wrap:wrap;">
           <div>
             <h2 class="card-title">1. Danh mục Chủ đề học tập (Topics)</h2>
-            <p class="text-caption">Đã đồng bộ ${topics.length} chủ đề từ Mock API.</p>
+            <p class="text-caption">Theo dõi 6 chủ đề học liệu kèm số bộ từ vựng, bài nghe và bài Quiz liên kết</p>
           </div>
         </div>
         <div id="topics-table-host"></div>
       </section>
     `;
+
+    renderTopicsTable();
   }
 
-  loadSummary();
+  function renderTopicsTable() {
+    const host = document.getElementById("topics-table-host");
+    if (!host) return;
+
+    host.innerHTML = `
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Chủ đề</th>
+              <th>Cấp độ</th>
+              <th>Học liệu liên kết</th>
+              <th>Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${state.topics
+              .map((t) => {
+                const isArchived = t.status === "archived";
+                const vCount = state.vocabSets.filter((v) => String(v.topicId) === String(t.id)).length;
+                const lCount = state.listeningLessons.filter((l) => String(l.topicId) === String(t.id)).length;
+                const qCount = state.quizzes.filter((q) => String(q.topicId) === String(t.id)).length;
+
+                return `
+                  <tr style="opacity:${isArchived ? "0.72" : "1"};">
+                    <td>
+                      <div style="font-weight:800;color:var(--color-ink);margin-bottom:2px;">${escapeHtml(t.name)}</div>
+                      <div class="text-caption" style="max-width:420px;">${escapeHtml(t.description || "")}</div>
+                    </td>
+                    <td><span class="badge badge-teal">${escapeHtml(t.level || "B1")}</span></td>
+                    <td>
+                      <div class="text-caption" style="font-weight:600;color:var(--color-text-secondary);">
+                        ${vCount} bộ từ · ${lCount} bài nghe · ${qCount} Quiz
+                      </div>
+                    </td>
+                    <td>
+                      ${
+                        isArchived
+                          ? '<span class="badge badge-neutral">Lưu trữ</span>'
+                          : '<span class="badge badge-success">Đang mở</span>'
+                      }
+                    </td>
+                  </tr>
+                `;
+              })
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  loadData();
 }
