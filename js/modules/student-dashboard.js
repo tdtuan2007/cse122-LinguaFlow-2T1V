@@ -8,6 +8,7 @@ import {
   requireRole,
   setCurrentUser,
   renderLoading,
+  renderEmpty,
   renderError,
 } from "../main.js";
 import { renderAppShell } from "./layout.js";
@@ -27,7 +28,12 @@ if (sessionUser) {
     flashcards: [],
     quizResults: [],
     quizzes: [],
+    assignments: [],
+    submissions: [],
     progressLogs: [],
+    teachersMap: new Map(),
+    filterStatus: "ALL",
+    searchQuery: "",
     selectedDayIdx: 5, // Default highlight Saturday (T7 peak)
   };
 
@@ -38,6 +44,10 @@ if (sessionUser) {
     pageSubtitle: "Theo dõi tiến độ từ vựng, điểm Quiz tuần, chuỗi Streak & bài tập",
     searchPlaceholder: "Tìm bài tập, chủ đề hoặc hoạt động...",
     showSearch: true,
+    onSearch: (val) => {
+      state.searchQuery = val.trim().toLowerCase();
+      renderAssignmentsPanel();
+    },
   });
 
   const root = document.getElementById("student-dashboard-root");
@@ -176,6 +186,86 @@ if (sessionUser) {
         </svg>
       </div>
     `;
+  }
+
+  function getEnrichedAssignments() {
+    const subByAssignment = new Map();
+    for (const sub of state.submissions) {
+      subByAssignment.set(String(sub.assignmentId), sub);
+    }
+
+    return state.assignments
+      .filter((a) => a.status !== "archived")
+      .map((a) => {
+        const sub = subByAssignment.get(String(a.id));
+        const derivedStatus = sub ? sub.status : "not_submitted";
+        const teacherName = state.teachersMap.get(String(a.teacherId)) || "Giảng viên lớp";
+        return {
+          ...a,
+          submission: sub || null,
+          derivedStatus,
+          teacherName,
+        };
+      });
+  }
+
+  function renderAssignmentsPanel() {
+    const listEl = document.getElementById("sd-assignments-list");
+    if (!listEl) return;
+
+    const enriched = getEnrichedAssignments();
+    const filtered = enriched.filter((item) => {
+      if (state.filterStatus !== "ALL" && item.derivedStatus !== state.filterStatus) {
+        return false;
+      }
+      if (state.searchQuery) {
+        const hay = `${item.title} ${item.type} ${item.level} ${item.teacherName}`.toLowerCase();
+        if (!hay.includes(state.searchQuery)) return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      renderEmpty(listEl, "Không có bài tập nào khớp bộ lọc hiện tại.");
+      return;
+    }
+
+    const typeLabel = { writing: "Writing", speaking: "Speaking", vocab: "Vocab" };
+
+    listEl.innerHTML = filtered
+      .map((item) => {
+        let cardCls = "sd-asg-card";
+        let badgeHtml = `<span class="badge badge-info">Chưa nộp</span>`;
+        let extraNote = "";
+
+        if (item.derivedStatus === "pending") {
+          cardCls += " sd-asg-pending";
+          badgeHtml = `<span class="badge badge-amber">Đang chờ chấm</span>`;
+        } else if (item.derivedStatus === "graded") {
+          cardCls += " sd-asg-graded";
+          badgeHtml = `<span class="badge badge-success">Đã chấm: ${item.submission?.score ?? "—"} / 10</span>`;
+          if (item.submission?.feedback) {
+            extraNote = `<p class="text-caption sd-asg-feedback">“${escapeHtml(item.submission.feedback)}”</p>`;
+          }
+        } else if (item.status === "closed") {
+          badgeHtml = `<span class="badge badge-neutral">Đã đóng</span>`;
+        }
+
+        return `
+          <article class="${cardCls}">
+            <div class="sd-asg-title">${escapeHtml(item.title)}</div>
+            <div class="text-caption sd-asg-meta">
+              ${escapeHtml(typeLabel[item.type] || item.type)} · CEFR ${escapeHtml(item.level || "B1")} · Hạn: ${formatDateVi(item.dueDate)}
+            </div>
+            <div class="sd-asg-foot">
+              ${badgeHtml}
+              <a class="sd-asg-link" href="student-submission.html">Chi tiết →</a>
+            </div>
+            ${extraNote}
+          </article>
+        `;
+      })
+      .join("");
   }
 
   function renderDashboard() {
@@ -326,85 +416,112 @@ if (sessionUser) {
         </div>
       </section>
 
-      <!-- Progress Charts & Activity Logs -->
-      <div class="sd-charts-col mt-4">
-        <!-- Weekly Vocabulary Bar Chart -->
-        <section class="card" aria-labelledby="weekly-chart-title">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title" id="weekly-chart-title">Tiến độ luyện từ vựng 7 ngày gần nhất</h2>
-              <p class="text-caption">Nhấp từng ngày để xem chi tiết số từ &amp; thời lượng học</p>
+      <!-- Main Bento Grid: Left Charts + Right Assignments -->
+      <div class="bento-grid-main">
+        <div class="sd-charts-col">
+          <!-- Weekly Vocabulary Bar Chart -->
+          <section class="card" aria-labelledby="weekly-chart-title">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" id="weekly-chart-title">Tiến độ luyện từ vựng 7 ngày gần nhất</h2>
+                <p class="text-caption">Nhấp từng ngày để xem chi tiết số từ &amp; thời lượng học</p>
+              </div>
+              <span class="badge badge-teal">Mục tiêu: 20 từ/ngày</span>
             </div>
-            <span class="badge badge-teal">Mục tiêu: 20 từ/ngày</span>
-          </div>
 
-          <div class="sd-bar-chart" id="sd-bar-chart" role="list">
-            ${weeklyData
-              .map((d, idx) => {
-                const pct = Math.max(8, Math.round((d.words / maxWords) * 100));
-                const isPeak = idx === peakIdx && d.words > 0;
-                const isSel = idx === state.selectedDayIdx;
-                return `
-                  <button
-                    type="button"
-                    class="sd-bar-col ${isSel ? "is-selected" : ""}"
-                    data-day-idx="${idx}"
-                    title="${d.day}: ${d.words} từ · ${d.mins} phút"
-                  >
-                    <span class="sd-bar-val">${d.words}</span>
-                    <div class="sd-bar-track">
-                      <div class="sd-bar-fill ${isPeak ? "is-peak" : ""}" style="height:${d.words === 0 ? 4 : pct}%;"></div>
-                    </div>
-                    <span class="sd-bar-day ${isPeak ? "is-peak" : ""}">${d.day}${isPeak ? " ★" : ""}</span>
-                  </button>
-                `;
-              })
-              .join("")}
-          </div>
-
-          <div class="sd-streak-strip">
-            <span class="text-caption" style="font-weight:700;">
-              Chi tiết ${escapeHtml(selectedDay.day)}: <strong>${selectedDay.words} từ</strong> · <strong>${selectedDay.mins} phút</strong>
-            </span>
-            <div class="sd-streak-dots" aria-label="Chuỗi ngày trong tuần">
+            <div class="sd-bar-chart" id="sd-bar-chart" role="list">
               ${weeklyData
-                .map(
-                  (d) =>
-                    `<span class="sd-day-pill ${d.words > 0 ? "is-done" : ""}">${d.day}${d.words > 0 ? " ✓" : ""}</span>`
-                )
+                .map((d, idx) => {
+                  const pct = Math.max(8, Math.round((d.words / maxWords) * 100));
+                  const isPeak = idx === peakIdx && d.words > 0;
+                  const isSel = idx === state.selectedDayIdx;
+                  return `
+                    <button
+                      type="button"
+                      class="sd-bar-col ${isSel ? "is-selected" : ""}"
+                      data-day-idx="${idx}"
+                      title="${d.day}: ${d.words} từ · ${d.mins} phút"
+                    >
+                      <span class="sd-bar-val">${d.words}</span>
+                      <div class="sd-bar-track">
+                        <div class="sd-bar-fill ${isPeak ? "is-peak" : ""}" style="height:${d.words === 0 ? 4 : pct}%;"></div>
+                      </div>
+                      <span class="sd-bar-day ${isPeak ? "is-peak" : ""}">${d.day}${isPeak ? " ★" : ""}</span>
+                    </button>
+                  `;
+                })
                 .join("")}
             </div>
-          </div>
-        </section>
 
-        <!-- Weekly Quiz Score Trend Line Chart -->
-        <section class="card" aria-labelledby="quiz-trend-title">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title" id="quiz-trend-title">Xu hướng điểm Quiz theo tuần (Mục 11)</h2>
-              <p class="text-caption">Tổng hợp từ kết quả trắc nghiệm thực tế trong hệ thống</p>
+            <div class="sd-streak-strip">
+              <span class="text-caption" style="font-weight:700;">
+                Chi tiết ${escapeHtml(selectedDay.day)}: <strong>${selectedDay.words} từ</strong> · <strong>${selectedDay.mins} phút</strong>
+              </span>
+              <div class="sd-streak-dots" aria-label="Chuỗi ngày trong tuần">
+                ${weeklyData
+                  .map(
+                    (d) =>
+                      `<span class="sd-day-pill ${d.words > 0 ? "is-done" : ""}">${d.day}${d.words > 0 ? " ✓" : ""}</span>`
+                  )
+                  .join("")}
+              </div>
             </div>
-            ${
-              deltaScore !== null
-                ? `<span class="badge ${Number(deltaScore) >= 0 ? "badge-success" : "badge-amber"}">
-                    ${Number(deltaScore) >= 0 ? `Tăng +${deltaScore} điểm` : `${deltaScore} điểm`}
-                  </span>`
-                : `<span class="badge badge-neutral">Chưa có điểm</span>`
-            }
-          </div>
-          ${renderQuizTrendSvg(quizTrend)}
-        </section>
+          </section>
 
-        <!-- Recent Study Activity Logs -->
-        <section class="card" aria-labelledby="recent-logs-title">
-          <div class="card-header">
-            <h2 class="card-title" id="recent-logs-title">Nhật ký luyện tập gần đây</h2>
-            <a class="text-caption" href="student-flashcard.html" style="font-weight:700;">Luyện tập ngay →</a>
+          <!-- Weekly Quiz Score Trend Line Chart -->
+          <section class="card" aria-labelledby="quiz-trend-title">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" id="quiz-trend-title">Xu hướng điểm Quiz theo tuần (Mục 11)</h2>
+                <p class="text-caption">Tổng hợp từ kết quả trắc nghiệm thực tế trong hệ thống</p>
+              </div>
+              ${
+                deltaScore !== null
+                  ? `<span class="badge ${Number(deltaScore) >= 0 ? "badge-success" : "badge-amber"}">
+                      ${Number(deltaScore) >= 0 ? `Tăng +${deltaScore} điểm` : `${deltaScore} điểm`}
+                    </span>`
+                  : `<span class="badge badge-neutral">Chưa có điểm</span>`
+              }
+            </div>
+            ${renderQuizTrendSvg(quizTrend)}
+          </section>
+
+          <!-- Recent Study Activity Logs -->
+          <section class="card" aria-labelledby="recent-logs-title">
+            <div class="card-header">
+              <h2 class="card-title" id="recent-logs-title">Nhật ký luyện tập gần đây</h2>
+              <a class="text-caption" href="student-flashcard.html" style="font-weight:700;">Luyện tập ngay →</a>
+            </div>
+            <ul class="sd-log-list">${recentLogsHtml}</ul>
+          </section>
+        </div>
+
+        <!-- Right Column: Teacher Assignments & Submissions -->
+        <aside class="card sd-asg-panel" aria-labelledby="asg-panel-title">
+          <div class="card-header" style="margin-bottom:10px;">
+            <div>
+              <h2 class="card-title" id="asg-panel-title">Bài tập được giao &amp; Phản hồi</h2>
+              <p class="text-caption">Dữ liệu đồng bộ trực tiếp từ hệ thống lớp học</p>
+            </div>
           </div>
-          <ul class="sd-log-list">${recentLogsHtml}</ul>
-        </section>
+
+          <div class="chip-group mb-4" id="sd-asg-filters" role="group" aria-label="Lọc trạng thái bài tập">
+            <button type="button" class="chip ${state.filterStatus === "ALL" ? "active" : ""}" data-status="ALL">Tất cả</button>
+            <button type="button" class="chip ${state.filterStatus === "pending" ? "active" : ""}" data-status="pending">Chờ chấm</button>
+            <button type="button" class="chip ${state.filterStatus === "graded" ? "active" : ""}" data-status="graded">Đã chấm</button>
+            <button type="button" class="chip ${state.filterStatus === "not_submitted" ? "active" : ""}" data-status="not_submitted">Chưa nộp</button>
+          </div>
+
+          <div class="sd-asg-list" id="sd-assignments-list"></div>
+
+          <a class="btn btn-primary w-full mt-4" href="student-submission.html">
+            Mở tất cả bài tập &amp; Nộp bài →
+          </a>
+        </aside>
       </div>
     `;
+
+    renderAssignmentsPanel();
 
     document.getElementById("sd-bar-chart")?.addEventListener("click", (e) => {
       const btn = e.target.closest("button[data-day-idx]");
@@ -412,18 +529,31 @@ if (sessionUser) {
       state.selectedDayIdx = Number(btn.dataset.dayIdx) || 0;
       renderDashboard();
     });
+
+    document.getElementById("sd-asg-filters")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-status]");
+      if (!btn) return;
+      state.filterStatus = btn.dataset.status || "ALL";
+      document.querySelectorAll("#sd-asg-filters .chip").forEach((c) => {
+        c.classList.toggle("active", c === btn);
+      });
+      renderAssignmentsPanel();
+    });
   }
 
   async function loadDashboard() {
     renderLoading(root);
     try {
-      const [users, flashcards, quizzes, quizResults, progressLogs] = await Promise.all([
-        api.getAll("users"),
-        api.getAll("flashcards"),
-        api.getAll("quizzes"),
-        api.getAll("quizResults"),
-        api.getAll("progressLogs"),
-      ]);
+      const [users, flashcards, quizzes, quizResults, assignments, submissions, progressLogs] =
+        await Promise.all([
+          api.getAll("users"),
+          api.getAll("flashcards"),
+          api.getAll("quizzes"),
+          api.getAll("quizResults"),
+          api.getAll("assignments"),
+          api.getAll("submissions"),
+          api.getAll("progressLogs"),
+        ]);
 
       const userList = Array.isArray(users) ? users : [];
       const freshUser =
@@ -434,10 +564,17 @@ if (sessionUser) {
       state.user = freshUser;
       setCurrentUser(freshUser);
 
+      state.teachersMap = new Map(
+        userList.filter((u) => u.role === "teacher").map((t) => [String(t.id), t.name])
+      );
       state.flashcards = Array.isArray(flashcards) ? flashcards : [];
       state.quizzes = Array.isArray(quizzes) ? quizzes : [];
       state.quizResults = (Array.isArray(quizResults) ? quizResults : []).filter(
         (r) => String(r.studentId) === String(freshUser.id)
+      );
+      state.assignments = Array.isArray(assignments) ? assignments : [];
+      state.submissions = (Array.isArray(submissions) ? submissions : []).filter(
+        (s) => String(s.studentId) === String(freshUser.id)
       );
       state.progressLogs = (Array.isArray(progressLogs) ? progressLogs : []).filter(
         (l) => String(l.studentId) === String(freshUser.id)
