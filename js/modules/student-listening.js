@@ -16,6 +16,7 @@ import { renderAppShell } from "./layout.js";
 const sessionUser = requireRole(["student", "admin"]);
 
 if (sessionUser) {
+  const DISTRACTORS = ["luggage", "schedule", "library", "journey", "notebook", "grammar"];
   const WAVE_HEIGHTS = [
     36, 62, 84, 52, 76, 95, 58, 40, 88, 70, 48, 82, 92, 64, 42, 74, 86, 54, 68, 56, 38, 66, 78, 46,
   ];
@@ -26,9 +27,15 @@ if (sessionUser) {
     filterLevel: "ALL",
     searchQuery: "",
     activeLessonId: null,
+    showTranscript: true,
     playbackRate: 1.0,
     isPlaying: false,
     elapsedSec: 0,
+    activeSentenceIdx: 0,
+    answers: {}, // { blankIdx: string }
+    checked: false,
+    lastResult: null, // { correct, total, score }
+    focusedBlankIdx: 0,
   };
 
   let timerHandle = null;
@@ -63,6 +70,11 @@ if (sessionUser) {
     const mm = String(Math.floor(s / 60)).padStart(2, "0");
     const ss = String(s % 60).padStart(2, "0");
     return `${mm}:${ss}`;
+  }
+
+  function splitSentences(transcript = "") {
+    const raw = String(transcript).match(/[^.!?]+[.!?]*/g) || [transcript];
+    return raw.map((s) => s.trim()).filter(Boolean);
   }
 
   function getFilteredLessons() {
@@ -112,6 +124,11 @@ if (sessionUser) {
     stopPlayback();
     state.activeLessonId = lessonId;
     state.elapsedSec = 0;
+    state.activeSentenceIdx = 0;
+    state.answers = {};
+    state.checked = false;
+    state.lastResult = null;
+    state.focusedBlankIdx = 0;
     if (shouldRender) renderPage();
   }
 
@@ -160,14 +177,132 @@ if (sessionUser) {
       showToast("Đang chạy chế độ audio mô phỏng (trình duyệt không hỗ trợ Speech API).", "success");
     }
 
+    const sentences = splitSentences(lesson.transcript);
     timerHandle = setInterval(() => {
       state.elapsedSec = Math.min(duration, state.elapsedSec + state.playbackRate);
+      if (sentences.length > 0) {
+        state.activeSentenceIdx = Math.min(
+          sentences.length - 1,
+          Math.floor((state.elapsedSec / duration) * sentences.length)
+        );
+      }
       updateAudioUiTick(lesson);
       if (state.elapsedSec >= duration) {
         stopPlayback();
         renderPage();
       }
     }, 1000);
+  }
+
+  function speakSingleSentence(sentenceText, idx) {
+    stopPlayback();
+    state.activeSentenceIdx = idx;
+    renderPage();
+
+    if (!("speechSynthesis" in window)) {
+      showToast("Trình duyệt không hỗ trợ Web Speech API.", "error");
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(sentenceText);
+    u.lang = "en-US";
+    u.rate = state.playbackRate;
+    window.speechSynthesis.speak(u);
+    showToast(`Đang đọc lại câu #${idx + 1} (${state.playbackRate}x)`, "success");
+  }
+
+  function buildPassageHtml(lesson) {
+    const blanks = Array.isArray(lesson.blanks) ? lesson.blanks : [];
+    let html = escapeHtml(lesson.transcript);
+
+    blanks.forEach((word, idx) => {
+      const escapedWord = escapeHtml(word);
+      const regex = new RegExp(`\\b${escapedWord.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
+      const val = state.answers[idx] || "";
+      const isRight = state.checked && val.trim().toLowerCase() === String(word).trim().toLowerCase();
+      const isWrong = state.checked && !isRight;
+      const cls = `blank-input sl-blank ${isRight ? "is-correct" : ""} ${isWrong ? "is-wrong" : ""}`;
+
+      const inputMarkup = `<span class="sl-blank-wrap"><input
+        type="text"
+        class="${cls}"
+        data-blank-idx="${idx}"
+        value="${escapeHtml(val)}"
+        placeholder="(${idx + 1}) ..."
+        aria-label="Chỗ trống số ${idx + 1}"
+        ${state.checked ? "readonly" : ""}
+      />${isRight ? `<span class="sl-blank-ok">✓</span>` : ""}${
+        isWrong ? `<span class="sl-blank-ans">→ ${escapedWord}</span>` : ""
+      }</span>`;
+
+      html = html.replace(regex, inputMarkup);
+    });
+
+    return html;
+  }
+
+  function getWordBank(lesson) {
+    const blanks = Array.isArray(lesson.blanks) ? lesson.blanks : [];
+    const extra = DISTRACTORS[(Number(lesson.id) || 0) % DISTRACTORS.length];
+    const pool = [...blanks];
+    if (!pool.some((w) => w.toLowerCase() === extra.toLowerCase())) {
+      pool.push(extra);
+    }
+    // Deterministic reorder so answers aren't always in strict 1-2-3 order
+    return pool.slice().sort((a, b) => a.localeCompare(b));
+  }
+
+  async function checkBlanks(lesson) {
+    const blanks = Array.isArray(lesson.blanks) ? lesson.blanks : [];
+    if (blanks.length === 0) return;
+
+    let correct = 0;
+    blanks.forEach((expected, idx) => {
+      const userVal = String(state.answers[idx] || "").trim().toLowerCase();
+      if (userVal === String(expected).trim().toLowerCase()) {
+        correct += 1;
+      }
+    });
+
+    const score = Number(((correct / blanks.length) * 10).toFixed(1));
+    state.checked = true;
+    state.lastResult = { correct, total: blanks.length, score };
+
+    // Auto-reveal transcript after checking so learner can compare immediately
+    state.showTranscript = true;
+
+    try {
+      await api.create("progressLogs", {
+        studentId: sessionUser.id,
+        activityType: "listening",
+        targetId: lesson.id,
+        durationMinutes: Math.max(2, Math.round((Number(lesson.durationSec) || 90) / 30)),
+        score,
+        status: "completed",
+        loggedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      console.error("Failed to save listening progress log:", err);
+    }
+
+    showToast(
+      correct === blanks.length
+        ? `Xuất sắc! Bạn điền đúng ${correct}/${blanks.length} chỗ trống (${score}/10).`
+        : `Bạn điền đúng ${correct}/${blanks.length} chỗ trống (${score}/10). Xem Transcript để đối chiếu nhé!`,
+      correct === blanks.length ? "success" : "error"
+    );
+
+    renderPage();
+  }
+
+  function highlightTranscriptKeywords(sentence, blanks) {
+    let out = escapeHtml(sentence);
+    for (const w of blanks) {
+      const esc = escapeHtml(w);
+      const re = new RegExp(`\\b(${esc.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})\\b`, "gi");
+      out = out.replace(re, `<mark class="sl-keyword-mark">$1</mark>`);
+    }
+    return out;
   }
 
   function renderPage() {
@@ -199,9 +334,48 @@ if (sessionUser) {
     const topicName = state.topicsMap.get(String(activeLesson.topicId)) || "Tiếng Anh giao tiếp";
     const duration = Number(activeLesson.durationSec) || 95;
     const blanks = Array.isArray(activeLesson.blanks) ? activeLesson.blanks : [];
+    const sentences = splitSentences(activeLesson.transcript);
+    const wordBank = getWordBank(activeLesson);
     const progressRatio = Math.min(1, state.elapsedSec / duration);
     const activeBars = Math.round(progressRatio * WAVE_HEIGHTS.length);
     const audioFileName = String(activeLesson.audioUrl || "lesson.mp3").split("/").pop();
+
+    const resultBadgeHtml = state.lastResult
+      ? `<span class="badge ${state.lastResult.correct === state.lastResult.total ? "badge-success" : "badge-amber"}">
+          Đúng ${state.lastResult.correct} / ${state.lastResult.total} chỗ trống (${state.lastResult.score}/10)
+        </span>`
+      : `<span class="badge badge-info">${blanks.length} chỗ trống cần điền</span>`;
+
+    const transcriptHtml = state.showTranscript
+      ? sentences
+          .map((sentence, idx) => {
+            const stamp = formatSec(Math.round((duration / Math.max(1, sentences.length)) * idx));
+            const isCur = idx === state.activeSentenceIdx;
+            return `
+              <article class="sl-sentence-card ${isCur ? "is-active" : ""}">
+                <div class="sl-sentence-head">
+                  <span class="badge ${isCur ? "badge-teal" : "badge-neutral"}">
+                    ${stamp} · Câu ${idx + 1}${isCur && state.isPlaying ? " (Đang phát)" : ""}
+                  </span>
+                  <button type="button" class="btn btn-secondary btn-sm sl-replay-btn" data-sentence-idx="${idx}">
+                    ↻ Nghe lại câu
+                  </button>
+                </div>
+                <p class="text-body sl-sentence-en">“${highlightTranscriptKeywords(sentence, blanks)}”</p>
+              </article>
+            `;
+          })
+          .join("")
+      : `
+        <div class="lf-state lf-empty" style="padding:26px 18px;">
+          <p class="text-body text-muted">
+            Transcript đang được ẩn để bạn tự luyện nghe chủ động.
+          </p>
+          <button type="button" class="btn btn-secondary btn-sm mt-2" id="sl-reveal-transcript-btn">
+            Bật Transcript đối chiếu
+          </button>
+        </div>
+      `;
 
     const otherLessonsHtml = filtered
       .map((l) => {
@@ -228,13 +402,13 @@ if (sessionUser) {
         <div>
           <h1 class="text-h2">${escapeHtml(activeLesson.title)}</h1>
           <p class="text-caption mt-2">
-            Chủ đề: <strong>${escapeHtml(topicName)}</strong> · Cấp độ <strong>CEFR ${escapeHtml(activeLesson.level)}</strong> · ${blanks.length} từ khóa trọng tâm
+            Chủ đề: <strong>${escapeHtml(topicName)}</strong> · Cấp độ <strong>CEFR ${escapeHtml(activeLesson.level)}</strong> · Nghe audio mô phỏng, điền ${blanks.length} từ còn thiếu &amp; đối chiếu Transcript
           </p>
         </div>
-        <span class="badge badge-info">${blanks.length} chỗ trống cần điền</span>
+        ${resultBadgeHtml}
       </div>
 
-      <!-- Simulated Audio Player -->
+      <!-- Simulated Audio Player (Dark Forest matching Figma) -->
       <section class="audio-player sl-player" aria-label="Trình phát audio luyện nghe">
         <button
           type="button"
@@ -269,17 +443,67 @@ if (sessionUser) {
             )
             .join("")}
         </div>
+
+        <label class="sl-transcript-toggle">
+          <span>Hiện Transcript</span>
+          <span class="toggle-switch">
+            <input type="checkbox" id="sl-transcript-checkbox" ${state.showTranscript ? "checked" : ""} />
+            <span class="toggle-slider"></span>
+          </span>
+        </label>
       </section>
 
-      <!-- Lesson Content & Library -->
+      <!-- 2-Column Main Workspace -->
       <div class="bento-grid-main sl-workspace">
-        <section class="card" aria-labelledby="sl-preview-title">
-          <span class="badge badge-teal">NỘI DUNG BÀI NGHE</span>
-          <h2 class="text-h3 mt-2" id="sl-preview-title">${escapeHtml(activeLesson.title)}</h2>
-          <p class="text-body mt-4">“${escapeHtml(activeLesson.transcript)}”</p>
+        <!-- Left: Fill-in-the-blank Exercise -->
+        <section class="card" aria-labelledby="sl-blanks-title">
+          <span class="badge badge-teal">BÀI TẬP ĐIỀN TỪ CHỖ TRỐNG (BLANKS)</span>
+          <h2 class="text-h3 mt-2" id="sl-blanks-title">Nghe đoạn hội thoại và điền ${blanks.length} từ còn thiếu:</h2>
+
+          <div class="sl-passage-box" id="sl-passage-box">
+            “${buildPassageHtml(activeLesson)}”
+          </div>
+
+          <div class="sl-wordbank-wrap">
+            <div class="text-caption" style="font-weight:700;margin-bottom:8px;">
+              Gợi ý từ khóa (Chạm để điền nhanh vào ô đang chọn):
+            </div>
+            <div class="chip-group" id="sl-wordbank">
+              ${wordBank
+                .map((word) => {
+                  const used = Object.values(state.answers).some(
+                    (v) => String(v || "").trim().toLowerCase() === word.toLowerCase()
+                  );
+                  return `<button type="button" class="chip ${used ? "active" : ""}" data-word="${escapeHtml(word)}" ${state.checked ? "disabled" : ""}>${escapeHtml(word)}</button>`;
+                })
+                .join("")}
+            </div>
+          </div>
+
+          <div class="sl-action-row">
+            <button type="button" class="btn btn-primary" id="sl-btn-check" ${state.checked ? "disabled" : ""}>
+              Kiểm tra đáp án điền từ
+            </button>
+            <button type="button" class="btn btn-secondary" id="sl-btn-reset">
+              Làm lại từ đầu
+            </button>
+          </div>
         </section>
 
+        <!-- Right: Transcript + Other Lessons -->
         <aside class="sl-side-col">
+          <section class="card" aria-labelledby="sl-transcript-title">
+            <div class="card-header">
+              <h2 class="card-title" id="sl-transcript-title">Transcript đối chiếu &amp; Nghe lại từng câu</h2>
+              <span class="badge ${state.showTranscript ? "badge-success" : "badge-neutral"}">
+                ${state.showTranscript ? "Đang bật" : "Đang ẩn"}
+              </span>
+            </div>
+            <div class="sl-sentences-list" id="sl-sentences-list">
+              ${transcriptHtml}
+            </div>
+          </section>
+
           <section class="card" aria-labelledby="sl-other-lessons-title">
             <div class="card-header" style="margin-bottom:12px;">
               <h2 class="card-title" id="sl-other-lessons-title">Kho bài nghe (${filtered.length} bài)</h2>
@@ -293,7 +517,7 @@ if (sessionUser) {
     `;
 
     bindFilterBar();
-    bindLessonEvents(activeLesson);
+    bindLessonEvents(activeLesson, sentences);
   }
 
   function bindFilterBar() {
@@ -306,7 +530,7 @@ if (sessionUser) {
     });
   }
 
-  function bindLessonEvents(lesson) {
+  function bindLessonEvents(lesson, sentences) {
     document.getElementById("sl-play-toggle")?.addEventListener("click", () => togglePlayFull(lesson));
 
     document.querySelectorAll(".sl-speed-btn[data-speed]").forEach((btn) => {
@@ -320,6 +544,63 @@ if (sessionUser) {
           renderPage();
         }
       });
+    });
+
+    document.getElementById("sl-transcript-checkbox")?.addEventListener("change", (e) => {
+      state.showTranscript = Boolean(e.target.checked);
+      renderPage();
+    });
+
+    document.getElementById("sl-reveal-transcript-btn")?.addEventListener("click", () => {
+      state.showTranscript = true;
+      renderPage();
+    });
+
+    document.querySelectorAll(".sl-blank[data-blank-idx]").forEach((inp) => {
+      const idx = Number(inp.dataset.blankIdx);
+      inp.addEventListener("focus", () => {
+        state.focusedBlankIdx = idx;
+      });
+      inp.addEventListener("input", (e) => {
+        state.answers[idx] = e.target.value;
+      });
+    });
+
+    document.getElementById("sl-wordbank")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-word]");
+      if (!btn || state.checked) return;
+      const word = btn.dataset.word || "";
+      const blanks = lesson.blanks || [];
+      let targetIdx = state.focusedBlankIdx;
+      if (
+        targetIdx === undefined ||
+        targetIdx >= blanks.length ||
+        String(state.answers[targetIdx] || "").trim() !== ""
+      ) {
+        const firstEmpty = blanks.findIndex((_, i) => !String(state.answers[i] || "").trim());
+        targetIdx = firstEmpty !== -1 ? firstEmpty : 0;
+      }
+      state.answers[targetIdx] = word;
+      state.focusedBlankIdx = Math.min(blanks.length - 1, targetIdx + 1);
+      renderPage();
+    });
+
+    document.getElementById("sl-btn-check")?.addEventListener("click", () => checkBlanks(lesson));
+    document.getElementById("sl-btn-reset")?.addEventListener("click", () => {
+      state.answers = {};
+      state.checked = false;
+      state.lastResult = null;
+      state.focusedBlankIdx = 0;
+      renderPage();
+    });
+
+    document.getElementById("sl-sentences-list")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-sentence-idx]");
+      if (!btn) return;
+      const idx = Number(btn.dataset.sentenceIdx) || 0;
+      if (sentences[idx]) {
+        speakSingleSentence(sentences[idx], idx);
+      }
     });
 
     document.getElementById("sl-lessons-list")?.addEventListener("click", (e) => {
