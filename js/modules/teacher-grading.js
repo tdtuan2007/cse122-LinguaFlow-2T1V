@@ -1,0 +1,376 @@
+import { api } from "../api.js";
+import {
+  requireRole,
+  renderLoading,
+  renderEmpty,
+  renderError,
+} from "../main.js";
+import { renderAppShell, getInitials } from "./layout.js";
+
+const sessionUser = requireRole(["teacher", "admin"]);
+
+if (sessionUser) {
+  const params = new URLSearchParams(window.location.search);
+  const initialSubmissionId = params.get("submissionId");
+  const initialAssignmentId = params.get("assignmentId");
+
+  const state = {
+    submissions: [],
+    users: [],
+    assignments: [],
+    selectedSubId: initialSubmissionId,
+    filterStatus: "ALL", // "ALL" | "pending" | "graded"
+    filterAssignmentId: initialAssignmentId || "ALL",
+    searchQuery: "",
+  };
+
+  renderAppShell({
+    role: "teacher",
+    activePage: "teacher-grading",
+    pageTitle: "Chấm bài & Phản hồi",
+    pageSubtitle: "Xem bài Writing / nghe Audio Speaking, chọn nhanh Rubric & gửi điểm ngay cho Sinh viên",
+    searchPlaceholder: "Tìm bài nộp theo tên SV hoặc tên bài tập...",
+    showSearch: true,
+    onSearch: (val) => {
+      state.searchQuery = val.trim().toLowerCase();
+      renderQueue();
+    },
+  });
+
+  const root = document.getElementById("teacher-grading-root");
+
+  async function loadData() {
+    renderLoading(root);
+    try {
+      const [submissions, users, assignments] = await Promise.all([
+        api.getAll("submissions"),
+        api.getAll("users"),
+        api.getAll("assignments"),
+      ]);
+
+      state.submissions = submissions;
+      state.users = users;
+      state.assignments = assignments;
+
+      if (!state.selectedSubId || !submissions.some((s) => String(s.id) === String(state.selectedSubId))) {
+        const firstPending = submissions.find((s) => s.status === "pending") || submissions[0];
+        state.selectedSubId = firstPending ? firstPending.id : null;
+      }
+
+      renderPage();
+    } catch {
+      renderError(root, loadData);
+    }
+  }
+
+  function getStudent(id) {
+    return state.users.find((u) => String(u.id) === String(id)) || { name: `SV #${id}`, level: "B1", email: "" };
+  }
+
+  function getAssignment(id) {
+    return (
+      state.assignments.find((a) => String(a.id) === String(id)) || {
+        title: `Bài tập #${id}`,
+        type: "writing",
+        level: "B1",
+      }
+    );
+  }
+
+  function renderPage() {
+    const total = state.submissions.length;
+    const pendingList = state.submissions.filter((s) => s.status === "pending");
+    const gradedList = state.submissions.filter((s) => s.status === "graded");
+    const avgGraded =
+      gradedList.length > 0
+        ? (
+            gradedList.reduce((sum, s) => sum + (Number(s.score) || 0), 0) / gradedList.length
+          ).toFixed(1)
+        : "0.0";
+
+    root.innerHTML = `
+      <!-- Hero Banner -->
+      <section class="hero-banner">
+        <div>
+          <h1 class="text-h2" style="color:#ffffff;">
+            Chấm bài Nói / Viết &amp; Gửi Phản hồi
+          </h1>
+          <p>
+            Duyệt hàng đợi bài nộp của sinh viên, chọn nhanh tiêu chí Rubric, chấm điểm thang 10 và cập nhật trực tiếp lên Mock API.
+          </p>
+        </div>
+        <div class="flex gap-2" style="flex-wrap:wrap;">
+          <button type="button" class="btn btn-accent" id="btn-jump-pending">
+            Lọc bài chờ chấm (${pendingList.length})
+          </button>
+        </div>
+      </section>
+
+      <!-- 4 KPI Cards -->
+      <section class="kpi-grid" aria-label="Thống kê chấm bài">
+        <article class="kpi-card">
+          <div>
+            <div class="kpi-label">Tổng bài nộp</div>
+            <div class="kpi-value" style="color:var(--color-primary);">${total} bài</div>
+            <div class="kpi-meta">Từ toàn bộ sinh viên trong lớp</div>
+          </div>
+          <span class="kpi-icon" aria-hidden="true">📥</span>
+        </article>
+
+        <article class="kpi-card" style="border-color:var(--color-accent);background:var(--color-accent-soft);">
+          <div>
+            <div class="kpi-label" style="color:var(--color-accent-hover);">Đang chờ chấm</div>
+            <div class="kpi-value" style="color:var(--color-accent-hover);">${pendingList.length} bài</div>
+            <div class="kpi-meta">Cần chấm điểm &amp; gửi nhận xét</div>
+          </div>
+          <span class="kpi-icon amber" aria-hidden="true">⏳</span>
+        </article>
+
+        <article class="kpi-card">
+          <div>
+            <div class="kpi-label">Đã hoàn tất chấm</div>
+            <div class="kpi-value" style="color:var(--color-success);">${gradedList.length} bài</div>
+            <div class="kpi-meta">Sinh viên đã nhận được phản hồi</div>
+          </div>
+          <span class="kpi-icon success" aria-hidden="true">✓</span>
+        </article>
+
+        <article class="kpi-card">
+          <div>
+            <div class="kpi-label">Điểm trung bình đã chấm</div>
+            <div class="kpi-value" style="color:var(--color-info);">${avgGraded} / 10</div>
+            <div class="kpi-meta">Tính trên ${gradedList.length} bài đã công bố</div>
+          </div>
+          <span class="kpi-icon info" aria-hidden="true">⭐</span>
+        </article>
+      </section>
+
+      <!-- 2-Column Grading Workspace -->
+      <div class="bento-grid" style="grid-template-columns:minmax(0,0.9fr) minmax(0,1.4fr);align-items:start;">
+        <!-- LEFT: Submissions Queue -->
+        <section class="card" aria-label="Hàng đợi bài nộp">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <div>
+              <h2 class="card-title">Hàng đợi bài nộp</h2>
+              <p class="text-caption">Chọn 1 bài để xem chi tiết và chấm điểm</p>
+            </div>
+          </div>
+
+          <div class="filter-bar" style="flex-direction:column;align-items:stretch;gap:10px;">
+            <div class="chip-group" id="gr-status-chips">
+              <button type="button" class="chip ${state.filterStatus === "ALL" ? "active" : ""}" data-status="ALL">Tất cả (${total})</button>
+              <button type="button" class="chip ${state.filterStatus === "pending" ? "active" : ""}" data-status="pending">Chờ chấm (${pendingList.length})</button>
+              <button type="button" class="chip ${state.filterStatus === "graded" ? "active" : ""}" data-status="graded">Đã chấm (${gradedList.length})</button>
+            </div>
+
+            <select
+              id="gr-asg-filter"
+              class="form-select"
+              aria-label="Lọc theo bài tập"
+              style="min-height:36px;padding:6px 12px;font-size:13px;"
+            >
+              <option value="ALL">Tất cả bài tập (${state.assignments.length})</option>
+              ${state.assignments
+                .map(
+                  (a) =>
+                    `<option value="${a.id}" ${String(state.filterAssignmentId) === String(a.id) ? "selected" : ""}>${escapeHtml(a.title)}</option>`
+                )
+                .join("")}
+            </select>
+          </div>
+
+          <div id="grading-queue-list"></div>
+        </section>
+
+        <!-- RIGHT: Grading Detail Panel -->
+        <section class="card" aria-label="Khung chấm điểm chi tiết">
+          <div id="grading-detail-root"></div>
+        </section>
+      </div>
+    `;
+
+    bindTopEvents();
+    renderQueue();
+    renderDetail();
+  }
+
+  function bindTopEvents() {
+    document.getElementById("btn-jump-pending")?.addEventListener("click", () => {
+      state.filterStatus = "pending";
+      const firstPending = state.submissions.find((s) => s.status === "pending");
+      if (firstPending) state.selectedSubId = firstPending.id;
+      renderPage();
+    });
+
+    document.querySelectorAll("#gr-status-chips .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        state.filterStatus = chip.getAttribute("data-status") || "ALL";
+        document
+          .querySelectorAll("#gr-status-chips .chip")
+          .forEach((c) => c.classList.toggle("active", c === chip));
+        renderQueue();
+      });
+    });
+
+    document.getElementById("gr-asg-filter")?.addEventListener("change", (e) => {
+      state.filterAssignmentId = e.target.value;
+      renderQueue();
+    });
+  }
+
+  function renderQueue() {
+    const container = document.getElementById("grading-queue-list");
+    if (!container) return;
+
+    const filtered = state.submissions.filter((s) => {
+      if (state.filterStatus !== "ALL" && s.status !== state.filterStatus) return false;
+      if (state.filterAssignmentId !== "ALL" && String(s.assignmentId) !== String(state.filterAssignmentId)) {
+        return false;
+      }
+      if (state.searchQuery) {
+        const stu = getStudent(s.studentId);
+        const asg = getAssignment(s.assignmentId);
+        const hay = `${stu.name} ${stu.email} ${asg.title} ${asg.type}`.toLowerCase();
+        if (!hay.includes(state.searchQuery)) return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      renderEmpty(
+        container,
+        `Không có bài nộp nào khớp bộ lọc hiện tại.
+         <div style="margin-top:12px;">
+           <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-gr-filters">Xóa bộ lọc</button>
+         </div>`
+      );
+      document.getElementById("btn-reset-gr-filters")?.addEventListener("click", () => {
+        state.filterStatus = "ALL";
+        state.filterAssignmentId = "ALL";
+        state.searchQuery = "";
+        const gSearch = document.getElementById("lf-global-search");
+        if (gSearch) gSearch.value = "";
+        renderPage();
+      });
+      return;
+    }
+
+    container.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        ${filtered
+          .map((sub) => {
+            const stu = getStudent(sub.studentId);
+            const asg = getAssignment(sub.assignmentId);
+            const isSelected = String(sub.id) === String(state.selectedSubId);
+            const isPending = sub.status === "pending";
+            return `
+              <article
+                data-select-sub="${sub.id}"
+                style="padding:14px;border-radius:var(--radius-md);cursor:pointer;background:${
+                  isSelected ? "var(--color-primary-bg)" : "var(--color-surface-subtle)"
+                };border:${
+                  isSelected ? "2px solid var(--color-primary)" : "1px solid var(--color-border)"
+                };"
+              >
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <div class="flex items-center gap-2">
+                    <span class="avatar-circle" style="width:28px;height:28px;font-size:11px;">${getInitials(stu.name)}</span>
+                    <strong style="font-size:14px;color:var(--color-ink);">${escapeHtml(stu.name)}</strong>
+                  </div>
+                  ${
+                    isPending
+                      ? `<span class="badge badge-amber">Chờ chấm</span>`
+                      : `<span class="badge badge-success">${Number(sub.score).toFixed(1)} / 10</span>`
+                  }
+                </div>
+                <div style="font-size:12.5px;color:var(--color-text-secondary);margin-bottom:4px;">
+                  ${escapeHtml(asg.title)}
+                </div>
+                <div style="font-size:11.5px;color:var(--color-text-muted);">
+                  ${asg.type === "speaking" ? "🎙 Speaking" : "✍ Writing"} · ${escapeHtml(asg.level)} · Nộp ${formatDateTime(sub.submittedAt)}
+                </div>
+              </article>
+            `;
+          })
+          .join("")}
+      </div>
+    `;
+
+    container.querySelectorAll("[data-select-sub]").forEach((el) => {
+      el.addEventListener("click", () => {
+        state.selectedSubId = el.getAttribute("data-select-sub");
+        renderQueue();
+        renderDetail();
+      });
+    });
+  }
+
+  function renderDetail() {
+    const panel = document.getElementById("grading-detail-root");
+    if (!panel) return;
+
+    const sub = state.submissions.find((s) => String(s.id) === String(state.selectedSubId));
+    if (!sub) {
+      renderEmpty(panel, "Hãy chọn một bài nộp trong hàng đợi bên trái để bắt đầu chấm điểm.");
+      return;
+    }
+
+    const stu = getStudent(sub.studentId);
+    const asg = getAssignment(sub.assignmentId);
+    const isSpeaking = Boolean(sub.audioUrl) || asg.type === "speaking";
+    const isGraded = sub.status === "graded";
+
+    panel.innerHTML = `
+      <div class="card-header" style="flex-wrap:wrap;">
+        <div>
+          <div class="flex items-center gap-2 mb-1" style="flex-wrap:wrap;">
+            <h2 class="card-title">${escapeHtml(stu.name)}</h2>
+            <span class="badge badge-teal">${escapeHtml(asg.level)}</span>
+            <span class="badge ${isSpeaking ? "badge-amber" : "badge-info"}">${isSpeaking ? "Speaking" : "Writing"}</span>
+            ${
+              isGraded
+                ? `<span class="badge badge-success">Đã chấm: ${Number(sub.score).toFixed(1)} / 10</span>`
+                : `<span class="badge badge-amber">Chờ chấm</span>`
+            }
+          </div>
+          <p class="text-caption">
+            Bài tập: <strong>${escapeHtml(asg.title)}</strong> · Nộp lúc ${formatDateTime(sub.submittedAt)}
+          </p>
+        </div>
+      </div>
+
+      <div
+        style="padding:16px;border-radius:var(--radius-md);background:var(--color-surface-subtle);border:1px solid var(--color-border);"
+      >
+        <p style="font-size:14.5px;line-height:1.7;color:var(--color-ink);margin:0;">
+          ${escapeHtml(sub.content || "(Sinh viên không nhập mô tả kèm theo)")}
+        </p>
+      </div>
+    `;
+  }
+
+  function formatDateTime(iso) {
+    if (!iso) return "—";
+    try {
+      const d = new Date(iso);
+      return d.toLocaleString("vi-VN", {
+        day: "2-digit",
+        month: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    } catch {
+      return iso;
+    }
+  }
+
+  loadData();
+}
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
