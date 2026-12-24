@@ -4,8 +4,17 @@ import {
   renderLoading,
   renderEmpty,
   renderError,
+  showToast,
 } from "../main.js";
 import { renderAppShell, getInitials } from "./layout.js";
+
+const RUBRIC_CRITERIA = [
+  { label: "Bố cục rõ ràng, đủ ý chính", note: "Bố cục rõ ràng, trình bày đủ các ý chính theo yêu cầu." },
+  { label: "Từ vựng đúng chủ đề", note: "Sử dụng từ vựng phù hợp với chủ đề và cấp độ CEFR." },
+  { label: "Phát âm & ngữ điệu tốt", note: "Phát âm rõ ràng, ngữ điệu tự nhiên và dễ nghe." },
+  { label: "Cần chú ý âm cuối /s/, /ed/", note: "Cần chú ý phát âm rõ hơn các âm cuối /s/ và /ed/." },
+  { label: "Cần mở rộng thêm ví dụ", note: "Nên bổ sung thêm 2–3 câu ví dụ thực tế để bài thuyết phục hơn." },
+];
 
 const sessionUser = requireRole(["teacher", "admin"]);
 
@@ -22,6 +31,9 @@ if (sessionUser) {
     filterStatus: "ALL", // "ALL" | "pending" | "graded"
     filterAssignmentId: initialAssignmentId || "ALL",
     searchQuery: "",
+    isPlayingAudio: false,
+    audioTimer: null,
+    audioProgress: 0,
   };
 
   renderAppShell({
@@ -77,7 +89,19 @@ if (sessionUser) {
     );
   }
 
+  function stopAudioSimulation() {
+    if (state.audioTimer) {
+      clearInterval(state.audioTimer);
+      state.audioTimer = null;
+    }
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    state.isPlayingAudio = false;
+  }
+
   function renderPage() {
+    stopAudioSimulation();
     const total = state.submissions.length;
     const pendingList = state.submissions.filter((s) => s.status === "pending");
     const gradedList = state.submissions.filter((s) => s.status === "graded");
@@ -298,6 +322,7 @@ if (sessionUser) {
 
     container.querySelectorAll("[data-select-sub]").forEach((el) => {
       el.addEventListener("click", () => {
+        stopAudioSimulation();
         state.selectedSubId = el.getAttribute("data-select-sub");
         renderQueue();
         renderDetail();
@@ -318,6 +343,7 @@ if (sessionUser) {
     const stu = getStudent(sub.studentId);
     const asg = getAssignment(sub.assignmentId);
     const isSpeaking = Boolean(sub.audioUrl) || asg.type === "speaking";
+    const wordCount = String(sub.content || "").trim().split(/\s+/).filter(Boolean).length;
     const isGraded = sub.status === "graded";
 
     panel.innerHTML = `
@@ -339,29 +365,171 @@ if (sessionUser) {
         </div>
       </div>
 
+      <!-- Student Submission Content -->
       <div
-        style="padding:16px;border-radius:var(--radius-md);background:var(--color-surface-subtle);border:1px solid var(--color-border);"
+        style="padding:16px;border-radius:var(--radius-md);background:var(--color-surface-subtle);border:1px solid var(--color-border);margin-bottom:16px;"
       >
-        <p style="font-size:14.5px;line-height:1.7;color:var(--color-ink);margin:0;">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <strong style="font-size:12.5px;text-transform:uppercase;color:var(--color-text-muted);">
+            ${isSpeaking ? "Bản ghi âm & Mô tả bài Speaking" : `Nội dung bài viết Writing (${wordCount} từ)`}
+          </strong>
+        </div>
+
+        <p style="font-size:14.5px;line-height:1.7;color:var(--color-ink);margin-bottom:${isSpeaking ? "14px" : "0"};">
           ${escapeHtml(sub.content || "(Sinh viên không nhập mô tả kèm theo)")}
         </p>
+
+        ${
+          isSpeaking
+            ? `
+            <div
+              style="padding:12px 14px;border-radius:var(--radius-md);background:var(--color-surface);border:1px solid var(--color-border);display:flex;align-items:center;gap:12px;flex-wrap:wrap;"
+            >
+              <button type="button" class="btn btn-primary btn-sm" id="btn-play-audio" style="min-height:36px;">
+                ▶ Phát Audio
+              </button>
+              <div style="flex:1;min-width:160px;">
+                <div style="font-size:12.5px;font-weight:700;color:var(--color-ink);margin-bottom:5px;">
+                  ${escapeHtml(sub.audioUrl || "assets/audio/speaking-sample.mp3")}
+                </div>
+                <div style="height:6px;border-radius:999px;background:var(--color-border);overflow:hidden;">
+                  <div id="gr-audio-bar" style="height:100%;width:0%;background:var(--color-primary);transition:width 0.2s linear;"></div>
+                </div>
+              </div>
+              <span id="gr-audio-time" style="font-size:12px;font-weight:700;color:var(--color-text-muted);">00:00 / 01:00</span>
+            </div>`
+            : ""
+        }
       </div>
+
+      <!-- Quick Rubric Chips -->
+      <div style="margin-bottom:16px;">
+        <div style="font-size:12.5px;font-weight:700;color:var(--color-text-muted);margin-bottom:8px;text-transform:uppercase;">
+          Chọn nhanh tiêu chí Rubric (tự điền vào nhận xét)
+        </div>
+        <div class="chip-group" id="gr-rubric-chips">
+          ${RUBRIC_CRITERIA.map(
+            (r, idx) =>
+              `<button type="button" class="chip" data-rubric-idx="${idx}" style="font-size:12px;min-height:32px;">+ ${escapeHtml(r.label)}</button>`
+          ).join("")}
+        </div>
+      </div>
+
+      <!-- Grading Form -->
+      <form id="form-grade-submission" novalidate>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="gr-score">
+              Điểm số (thang 0 – 10) <span style="color:var(--color-danger);">*</span>
+            </label>
+            <input
+              class="form-control"
+              id="gr-score"
+              type="number"
+              min="0"
+              max="10"
+              step="0.5"
+              value="${sub.score !== null && sub.score !== undefined ? sub.score : ""}"
+              placeholder="VD: 8.5"
+              required
+            />
+            <div class="form-error hidden" id="err-gr-score"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Trạng thái sau khi lưu</label>
+            <div style="padding:10px 14px;border-radius:var(--radius-md);background:var(--color-success-soft);color:var(--color-success);font-size:13px;font-weight:700;">
+              ✓ Đã chấm (graded) — Hiển thị ngay cho Sinh viên
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="gr-feedback">
+            Nhận xét gửi Sinh viên (feedback) <span style="color:var(--color-danger);">*</span>
+          </label>
+          <textarea
+            class="form-textarea"
+            id="gr-feedback"
+            rows="4"
+            placeholder="Nhập nhận xét chi tiết về điểm mạnh và điểm cần cải thiện..."
+            required
+          >${escapeHtml(sub.feedback || "")}</textarea>
+          <div class="form-error hidden" id="err-gr-feedback"></div>
+        </div>
+
+        <div class="flex gap-2" style="justify-content:flex-end;">
+          <button type="submit" class="btn btn-primary" id="btn-save-grade">
+            ${isGraded ? "Cập nhật điểm & Phản hồi" : "Lưu điểm & Gửi phản hồi"}
+          </button>
+        </div>
+      </form>
     `;
+
+    // Audio player simulation
+    const playBtn = document.getElementById("btn-play-audio");
+    if (playBtn) {
+      playBtn.addEventListener("click", () => {
+        if (state.isPlayingAudio) {
+          stopAudioSimulation();
+          playBtn.textContent = "▶ Phát Audio";
+          return;
+        }
+        state.isPlayingAudio = true;
+        state.audioProgress = 0;
+        playBtn.textContent = "⏸ Tạm dừng";
+
+        if ("speechSynthesis" in window && sub.content) {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(sub.content);
+          u.lang = "en-US";
+          window.speechSynthesis.speak(u);
+        }
+
+        state.audioTimer = setInterval(() => {
+          state.audioProgress += 5;
+          const bar = document.getElementById("gr-audio-bar");
+          const timeEl = document.getElementById("gr-audio-time");
+          if (bar) bar.style.width = `${Math.min(100, state.audioProgress)}%`;
+          if (timeEl) {
+            const sec = Math.min(60, Math.round((state.audioProgress / 100) * 60));
+            timeEl.textContent = `00:${String(sec).padStart(2, "0")} / 01:00`;
+          }
+          if (state.audioProgress >= 100) {
+            stopAudioSimulation();
+            if (playBtn) playBtn.textContent = "▶ Phát lại";
+          }
+        }, 300);
+      });
+    }
+
+    // Rubric quick-insert chips
+    panel.querySelectorAll("[data-rubric-idx]").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const idx = Number(chip.getAttribute("data-rubric-idx"));
+        const rubric = RUBRIC_CRITERIA[idx];
+        const fbEl = document.getElementById("gr-feedback");
+        if (!rubric || !fbEl) return;
+        const current = fbEl.value.trim();
+        if (!current.includes(rubric.note)) {
+          fbEl.value = current ? `${current} ${rubric.note}` : rubric.note;
+        }
+        chip.classList.add("active");
+        fbEl.classList.remove("is-invalid");
+        document.getElementById("err-gr-feedback")?.classList.add("hidden");
+      });
+    });
   }
 
   function formatDateTime(iso) {
     if (!iso) return "—";
-    try {
-      const d = new Date(iso);
-      return d.toLocaleString("vi-VN", {
-        day: "2-digit",
-        month: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-    } catch {
-      return iso;
-    }
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString("vi-VN", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    });
   }
 
   loadData();
