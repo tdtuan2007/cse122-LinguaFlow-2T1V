@@ -8,6 +8,7 @@ import {
   requireRole,
   setCurrentUser,
   renderLoading,
+  renderEmpty,
   renderError,
   showToast,
 } from "../main.js";
@@ -33,6 +34,7 @@ if (sessionUser) {
     searchQuery: "",
     currentIndex: 0,
     isFlipped: false,
+    isSaving: false,
   };
 
   renderAppShell({
@@ -105,6 +107,61 @@ if (sessionUser) {
     renderWorkspace();
   }
 
+  async function markCardStatus(remembered) {
+    const cards = getFilteredCards();
+    if (cards.length === 0 || state.isSaving) return;
+    const card = cards[state.currentIndex];
+    if (!card) return;
+
+    const prevRemembered = Boolean(card.remembered);
+    state.isSaving = true;
+
+    try {
+      const updated = await api.update("flashcards", card.id, { remembered });
+      const idxInAll = state.allCards.findIndex((c) => String(c.id) === String(card.id));
+      if (idxInAll !== -1) {
+        state.allCards[idxInAll] = {
+          ...state.allCards[idxInAll],
+          ...(updated || {}),
+          remembered,
+        };
+      }
+
+      // Sync user's learnedCount in db/LocalStorage when flipping false -> true
+      if (!prevRemembered && remembered) {
+        const nextCount = (Number(state.user.learnedCount) || 0) + 1;
+        const updatedUser = await api.update("users", state.user.id, { learnedCount: nextCount });
+        state.user = { ...state.user, ...(updatedUser || {}), learnedCount: nextCount };
+        setCurrentUser(state.user);
+      }
+
+      showToast(
+        remembered
+          ? `Đã đánh dấu "${card.word}" là Đã ghi nhớ!`
+          : `Đã đưa "${card.word}" vào danh sách Cần ôn lại.`,
+        "success"
+      );
+
+      // Advance smoothly to next card in filtered deck
+      const nextCards = getFilteredCards();
+      if (nextCards.length === 0) {
+        state.currentIndex = 0;
+      } else if (state.filterStatus !== "ALL") {
+        // Current card may leave the filtered subset
+        state.currentIndex = Math.min(state.currentIndex, nextCards.length - 1);
+      } else if (state.currentIndex < nextCards.length - 1) {
+        state.currentIndex += 1;
+      }
+      state.isFlipped = false;
+    } catch (err) {
+      console.error("Failed to update flashcard status:", err);
+      showToast("Không thể lưu trạng thái thẻ. Vui lòng thử lại.", "error");
+    } finally {
+      state.isSaving = false;
+      renderWorkspace();
+    }
+  }
+
   function flipCurrentCard() {
     const el = document.getElementById("sf-flashcard-3d");
     if (!el) return;
@@ -113,7 +170,7 @@ if (sessionUser) {
     el.setAttribute("aria-pressed", String(state.isFlipped));
     const flipBtn = document.getElementById("sf-btn-flip");
     if (flipBtn) {
-      flipBtn.textContent = state.isFlipped ? "Quay về mặt trước" : "Lật mặt sau";
+      flipBtn.textContent = state.isFlipped ? "Quay về mặt trước (Space)" : "Lật mặt sau (Space)";
     }
   }
 
@@ -207,7 +264,7 @@ if (sessionUser) {
                 aria-pressed="${state.isFlipped}"
                 aria-label="Lật thẻ flashcard ${escapeHtml(card.word)}"
               >
-                <!-- Front Face -->
+                <!-- Front Face (Dark Forest / Teal matching Figma mockup) -->
                 <div class="flashcard-face sf-face-front">
                   <div class="sf-face-top">
                     <span class="showcase-tag">MẶT TRƯỚC · TỪ VỰNG</span>
@@ -236,11 +293,11 @@ if (sessionUser) {
                   </div>
 
                   <div class="sf-front-hint">
-                    Chạm thẻ để lật xem nghĩa tiếng Việt ↻
+                    Nhấn Space hoặc chạm thẻ để lật xem nghĩa tiếng Việt ↻
                   </div>
                 </div>
 
-                <!-- Back Face -->
+                <!-- Back Face (Meaning, Context Example & Spaced Repetition Tip) -->
                 <div class="flashcard-face flashcard-back sf-face-back">
                   <div class="sf-face-top">
                     <span class="badge badge-teal">MẶT SAU · NGHĨA &amp; NGỮ CẢNH</span>
@@ -276,13 +333,26 @@ if (sessionUser) {
               </div>
             </div>
 
+            <!-- Spaced Repetition Decision Buttons (Phím 1 & Phím 2) -->
+            <div class="sf-decision-grid">
+              <button type="button" class="sf-decision-btn sf-btn-review" id="sf-mark-review" ${state.isSaving ? "disabled" : ""}>
+                <strong>Cần ôn lại (Phím 1)</strong>
+                <span>Giữ trong danh sách nhắc ôn phiên tiếp theo</span>
+              </button>
+
+              <button type="button" class="sf-decision-btn sf-btn-remember" id="sf-mark-remember" ${state.isSaving ? "disabled" : ""}>
+                <strong>✓ Đã ghi nhớ (Phím 2)</strong>
+                <span>Cập nhật trạng thái đã thuộc &amp; tăng tiến độ</span>
+              </button>
+            </div>
+
             <!-- Navigation Bar -->
             <div class="card sf-nav-bar">
               <button type="button" class="btn btn-secondary btn-sm" id="sf-btn-prev" ${state.currentIndex === 0 ? "disabled" : ""}>
                 ← Thẻ trước
               </button>
               <button type="button" class="btn btn-primary btn-sm" id="sf-btn-flip">
-                ${state.isFlipped ? "Quay về mặt trước" : "Lật mặt sau"}
+                ${state.isFlipped ? "Quay về mặt trước (Space)" : "Lật mặt sau (Space)"}
               </button>
               <button type="button" class="btn btn-secondary btn-sm" id="sf-btn-next" ${state.currentIndex >= filtered.length - 1 ? "disabled" : ""}>
                 Thẻ tiếp →
@@ -313,7 +383,7 @@ if (sessionUser) {
           <div>
             <h1 class="text-h3">${escapeHtml(headingTitle)}</h1>
             <p class="text-caption mt-2">
-              Chọn bộ từ vựng, lọc thẻ Cần ôn / Đã ghi nhớ hoặc nhấp trực tiếp vào danh sách thẻ bên phải
+              Hỗ trợ phím tắt: <strong>Space</strong> (Lật thẻ) · <strong>Phím 1</strong> (Cần ôn) · <strong>Phím 2</strong> (Đã nhớ) · <strong>← / →</strong> (Chuyển thẻ)
             </p>
           </div>
           <span class="badge badge-teal">
@@ -411,6 +481,8 @@ if (sessionUser) {
       speakEnglish(activeCard.example, 0.92);
     });
 
+    document.getElementById("sf-mark-review")?.addEventListener("click", () => markCardStatus(false));
+    document.getElementById("sf-mark-remember")?.addEventListener("click", () => markCardStatus(true));
     document.getElementById("sf-btn-flip")?.addEventListener("click", flipCurrentCard);
     document.getElementById("sf-btn-shuffle")?.addEventListener("click", shuffleDeck);
 
@@ -438,6 +510,32 @@ if (sessionUser) {
       renderWorkspace();
     });
   }
+
+  // Global keyboard shortcuts for fast flashcard study
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target?.tagName || "").toUpperCase();
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+    const filtered = getFilteredCards();
+    if (filtered.length === 0) return;
+
+    if (e.code === "Space" && document.activeElement?.id !== "sf-flashcard-3d") {
+      e.preventDefault();
+      flipCurrentCard();
+    } else if (e.key === "1") {
+      markCardStatus(false);
+    } else if (e.key === "2") {
+      markCardStatus(true);
+    } else if (e.key === "ArrowLeft" && state.currentIndex > 0) {
+      state.currentIndex -= 1;
+      state.isFlipped = false;
+      renderWorkspace();
+    } else if (e.key === "ArrowRight" && state.currentIndex < filtered.length - 1) {
+      state.currentIndex += 1;
+      state.isFlipped = false;
+      renderWorkspace();
+    }
+  });
 
   async function loadFlashcards() {
     renderLoading(root);
