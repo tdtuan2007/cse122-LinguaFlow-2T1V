@@ -2,11 +2,13 @@ import { api } from "../api.js";
 import {
   requireRole,
   renderLoading,
+  renderEmpty,
   renderError,
 } from "../main.js";
 import { renderAppShell } from "./layout.js";
 
 const CONFIG_STORAGE_KEY = "linguaflow_admin_config";
+const ALL_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
 
 const DEFAULT_COUNTS = {
   enabledLevels: 5,
@@ -41,6 +43,9 @@ if (sessionUser) {
     vocabSets: [],
     listeningLessons: [],
     quizzes: [],
+    statusFilter: "all",
+    levelFilter: "all",
+    searchTerm: "",
   };
 
   renderAppShell({
@@ -49,6 +54,10 @@ if (sessionUser) {
     pageTitle: "Cấu hình chương trình",
     pageSubtitle: "Quản lý danh mục chủ đề, thang cấp độ CEFR & loại bài luyện tập",
     searchPlaceholder: "Tìm chủ đề theo tên, mô tả hoặc cấp độ...",
+    onSearch: (val) => {
+      state.searchTerm = val.trim().toLowerCase();
+      renderTopicsTable();
+    },
   });
 
   const root = document.getElementById("admin-config-root");
@@ -117,24 +126,57 @@ if (sessionUser) {
         </article>
       </section>
 
-      <!-- Section 1: Topics List -->
+      <!-- Section 1: Topics List & Filters -->
       <section class="card mb-4">
         <div class="card-header" style="flex-wrap:wrap;">
           <div>
             <h2 class="card-title">1. Danh mục Chủ đề học tập (Topics)</h2>
-            <p class="text-caption">Theo dõi 6 chủ đề học liệu kèm số bộ từ vựng, bài nghe và bài Quiz liên kết</p>
+            <p class="text-caption">Theo dõi, tìm kiếm và lọc chủ đề học liệu theo trạng thái & cấp độ CEFR</p>
           </div>
         </div>
+
+        <div class="filter-bar">
+          <div class="chip-group" role="tablist" aria-label="Lọc trạng thái chủ đề">
+            <button type="button" class="chip ${state.statusFilter === "all" ? "active" : ""}" data-status="all">Tất cả (${state.topics.length})</button>
+            <button type="button" class="chip ${state.statusFilter === "active" ? "active" : ""}" data-status="active">Đang mở (${activeTopics})</button>
+            <button type="button" class="chip ${state.statusFilter === "archived" ? "active" : ""}" data-status="archived">Lưu trữ (${archivedTopics})</button>
+          </div>
+
+          <select class="form-select" id="topic-level-filter" aria-label="Lọc theo cấp độ CEFR" style="min-height:38px;width:auto;padding:6px 12px;font-size:13px;">
+            <option value="all" ${state.levelFilter === "all" ? "selected" : ""}>Tất cả cấp độ CEFR</option>
+            ${ALL_LEVELS.map(
+              (lv) => `<option value="${lv}" ${state.levelFilter === lv ? "selected" : ""}>Cấp độ ${lv}</option>`
+            ).join("")}
+          </select>
+        </div>
+
         <div id="topics-table-host"></div>
       </section>
     `;
 
     renderTopicsTable();
+    bindPageEvents();
   }
 
   function renderTopicsTable() {
     const host = document.getElementById("topics-table-host");
     if (!host) return;
+
+    const filtered = state.topics.filter((t) => {
+      const st = t.status === "archived" ? "archived" : "active";
+      if (state.statusFilter !== "all" && st !== state.statusFilter) return false;
+      if (state.levelFilter !== "all" && t.level !== state.levelFilter) return false;
+      if (state.searchTerm) {
+        const hay = `${t.name} ${t.description} ${t.level}`.toLowerCase();
+        if (!hay.includes(state.searchTerm)) return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      renderEmpty(host, "Không tìm thấy chủ đề nào khớp bộ lọc hiện tại.");
+      return;
+    }
 
     host.innerHTML = `
       <div class="table-wrap">
@@ -148,7 +190,7 @@ if (sessionUser) {
             </tr>
           </thead>
           <tbody>
-            ${state.topics
+            ${filtered
               .map((t) => {
                 const isArchived = t.status === "archived";
                 const vCount = state.vocabSets.filter((v) => String(v.topicId) === String(t.id)).length;
@@ -182,6 +224,24 @@ if (sessionUser) {
         </table>
       </div>
     `;
+  }
+
+  function bindPageEvents() {
+    root.querySelectorAll("[data-status]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.statusFilter = btn.dataset.status;
+        root.querySelectorAll("[data-status]").forEach((b) =>
+          b.classList.toggle("active", b.dataset.status === state.statusFilter)
+        );
+        renderTopicsTable();
+      });
+    });
+
+    const levelSel = document.getElementById("topic-level-filter");
+    levelSel.addEventListener("change", () => {
+      state.levelFilter = levelSel.value;
+      renderTopicsTable();
+    });
   }
 
   function escapeHtml(str) {
