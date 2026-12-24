@@ -4,6 +4,7 @@ import {
   renderLoading,
   renderEmpty,
   renderError,
+  showToast,
 } from "../main.js";
 import { renderAppShell } from "./layout.js";
 
@@ -46,6 +47,7 @@ if (sessionUser) {
     statusFilter: "all",
     levelFilter: "all",
     searchTerm: "",
+    editingTopic: null,
   };
 
   renderAppShell({
@@ -126,13 +128,14 @@ if (sessionUser) {
         </article>
       </section>
 
-      <!-- Section 1: Topics List & Filters -->
+      <!-- Section 1: Topics CRUD -->
       <section class="card mb-4">
         <div class="card-header" style="flex-wrap:wrap;">
           <div>
             <h2 class="card-title">1. Danh mục Chủ đề học tập (Topics)</h2>
-            <p class="text-caption">Theo dõi, tìm kiếm và lọc chủ đề học liệu theo trạng thái & cấp độ CEFR</p>
+            <p class="text-caption">Thêm, chỉnh sửa cấp độ/mô tả hoặc quản lý danh mục chủ đề học liệu</p>
           </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-new-topic">+ Thêm chủ đề mới</button>
         </div>
 
         <div class="filter-bar">
@@ -152,6 +155,51 @@ if (sessionUser) {
 
         <div id="topics-table-host"></div>
       </section>
+
+      <!-- Create / Edit Topic Modal -->
+      <div class="modal-backdrop" id="topic-modal" role="dialog" aria-modal="true" aria-labelledby="topic-modal-title">
+        <div class="modal">
+          <div class="modal-header">
+            <h2 class="text-h3" id="topic-modal-title">Thêm chủ đề mới</h2>
+            <button type="button" class="icon-btn" id="btn-close-topic-modal" aria-label="Đóng">✕</button>
+          </div>
+
+          <form id="topic-form" novalidate>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="tp-name">Tên chủ đề <span style="color:var(--color-danger);">*</span></label>
+                <input class="form-control" id="tp-name" type="text" placeholder="VD: Giao tiếp học thuật" required />
+                <div class="form-error hidden" id="err-tp-name"></div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="tp-level">Cấp độ CEFR</label>
+                <select class="form-select" id="tp-level">
+                  ${ALL_LEVELS.map((lv) => `<option value="${lv}">${lv}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="tp-desc">Mô tả chủ đề <span style="color:var(--color-danger);">*</span></label>
+              <textarea class="form-textarea" id="tp-desc" placeholder="Mô tả nội dung từ vựng, tình huống giao tiếp của chủ đề..."></textarea>
+              <div class="form-error hidden" id="err-tp-desc"></div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="tp-status">Trạng thái</label>
+              <select class="form-select" id="tp-status">
+                <option value="active">Đang hoạt động (active)</option>
+                <option value="archived">Lưu trữ (archived)</option>
+              </select>
+            </div>
+
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-topic">Hủy</button>
+              <button type="submit" class="btn btn-primary btn-sm" id="btn-submit-topic">Lưu chủ đề</button>
+            </div>
+          </form>
+        </div>
+      </div>
     `;
 
     renderTopicsTable();
@@ -187,6 +235,7 @@ if (sessionUser) {
               <th>Cấp độ</th>
               <th>Học liệu liên kết</th>
               <th>Trạng thái</th>
+              <th style="text-align:right;">Hành động</th>
             </tr>
           </thead>
           <tbody>
@@ -216,6 +265,9 @@ if (sessionUser) {
                           : '<span class="badge badge-success">Đang mở</span>'
                       }
                     </td>
+                    <td style="text-align:right;white-space:nowrap;">
+                      <button type="button" class="btn btn-secondary btn-sm" data-edit-topic="${t.id}">Sửa</button>
+                    </td>
                   </tr>
                 `;
               })
@@ -224,6 +276,13 @@ if (sessionUser) {
         </table>
       </div>
     `;
+
+    host.querySelectorAll("[data-edit-topic]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const found = state.topics.find((t) => String(t.id) === String(btn.dataset.editTopic));
+        if (found) openTopicModal(found);
+      });
+    });
   }
 
   function bindPageEvents() {
@@ -241,6 +300,123 @@ if (sessionUser) {
     levelSel.addEventListener("change", () => {
       state.levelFilter = levelSel.value;
       renderTopicsTable();
+    });
+
+    document.getElementById("btn-new-topic").addEventListener("click", () => openTopicModal(null));
+    document.getElementById("btn-close-topic-modal").addEventListener("click", closeTopicModal);
+    document.getElementById("btn-cancel-topic").addEventListener("click", closeTopicModal);
+    document.getElementById("topic-modal").addEventListener("click", (e) => {
+      if (e.target.id === "topic-modal") closeTopicModal();
+    });
+
+    document.getElementById("topic-form").addEventListener("submit", handleTopicSubmit);
+  }
+
+  function openTopicModal(topic) {
+    state.editingTopic = topic;
+    clearTopicErrors();
+
+    const title = document.getElementById("topic-modal-title");
+    if (topic) {
+      title.textContent = `Chỉnh sửa chủ đề #${topic.id}`;
+      document.getElementById("tp-name").value = topic.name || "";
+      document.getElementById("tp-level").value = topic.level || "B1";
+      document.getElementById("tp-desc").value = topic.description || "";
+      document.getElementById("tp-status").value = topic.status === "archived" ? "archived" : "active";
+    } else {
+      title.textContent = "Thêm chủ đề mới";
+      document.getElementById("topic-form").reset();
+      document.getElementById("tp-level").value = "B1";
+      document.getElementById("tp-status").value = "active";
+    }
+
+    document.getElementById("topic-modal").classList.add("is-open");
+    document.getElementById("tp-name").focus();
+  }
+
+  function closeTopicModal() {
+    document.getElementById("topic-modal").classList.remove("is-open");
+    state.editingTopic = null;
+  }
+
+  async function handleTopicSubmit(e) {
+    e.preventDefault();
+    clearTopicErrors();
+
+    const nameEl = document.getElementById("tp-name");
+    const levelEl = document.getElementById("tp-level");
+    const descEl = document.getElementById("tp-desc");
+    const statusEl = document.getElementById("tp-status");
+
+    const name = nameEl.value.trim();
+    const level = levelEl.value;
+    const description = descEl.value.trim();
+    const status = statusEl.value;
+
+    let ok = true;
+    if (name.length < 2) {
+      setTopicError(nameEl, "err-tp-name", "Tên chủ đề phải có ít nhất 2 ký tự.");
+      ok = false;
+    } else {
+      const dup = state.topics.find(
+        (t) =>
+          t.name.toLowerCase() === name.toLowerCase() &&
+          (!state.editingTopic || String(t.id) !== String(state.editingTopic.id))
+      );
+      if (dup) {
+        setTopicError(nameEl, "err-tp-name", "Tên chủ đề này đã tồn tại.");
+        ok = false;
+      }
+    }
+
+    if (description.length < 10) {
+      setTopicError(descEl, "err-tp-desc", "Mô tả chủ đề cần ít nhất 10 ký tự.");
+      ok = false;
+    }
+
+    if (!ok) return;
+
+    const btn = document.getElementById("btn-submit-topic");
+    btn.disabled = true;
+    btn.textContent = "Đang lưu...";
+
+    try {
+      if (state.editingTopic) {
+        await api.update("topics", state.editingTopic.id, { name, level, description, status });
+        showToast(`Đã cập nhật chủ đề "${name}"!`, "success");
+      } else {
+        await api.create("topics", { name, level, description, status });
+        showToast(`Đã thêm chủ đề "${name}" thành công!`, "success");
+      }
+      closeTopicModal();
+      await loadData();
+    } catch {
+      showToast("Không thể lưu chủ đề. Vui lòng thử lại!", "error");
+      btn.disabled = false;
+      btn.textContent = "Lưu chủ đề";
+    }
+  }
+
+  function setTopicError(input, errId, msg) {
+    input.classList.add("is-invalid");
+    const el = document.getElementById(errId);
+    if (el) {
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+  }
+
+  function clearTopicErrors() {
+    ["tp-name", "tp-desc"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove("is-invalid");
+    });
+    ["err-tp-name", "err-tp-desc"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.textContent = "";
+        el.classList.add("hidden");
+      }
     });
   }
 
