@@ -519,6 +519,59 @@ if (sessionUser) {
         document.getElementById("err-gr-feedback")?.classList.add("hidden");
       });
     });
+
+    // Save Grade Submit
+    document.getElementById("form-grade-submission")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const scoreInput = document.getElementById("gr-score");
+      const fbInput = document.getElementById("gr-feedback");
+      const errScore = document.getElementById("err-gr-score");
+      const errFb = document.getElementById("err-gr-feedback");
+
+      scoreInput.classList.remove("is-invalid");
+      fbInput.classList.remove("is-invalid");
+      errScore.classList.add("hidden");
+      errFb.classList.add("hidden");
+
+      const scoreVal = Number(scoreInput.value);
+      const feedback = fbInput.value.trim();
+
+      let valid = true;
+      if (scoreInput.value.trim() === "" || Number.isNaN(scoreVal) || scoreVal < 0 || scoreVal > 10) {
+        scoreInput.classList.add("is-invalid");
+        errScore.textContent = "Điểm số phải là số hợp lệ từ 0 đến 10.";
+        errScore.classList.remove("hidden");
+        valid = false;
+      }
+      if (!feedback || feedback.length < 5) {
+        fbInput.classList.add("is-invalid");
+        errFb.textContent = "Vui lòng nhập nhận xét tối thiểu 5 ký tự (hoặc chọn nhanh tiêu chí Rubric).";
+        errFb.classList.remove("hidden");
+        valid = false;
+      }
+      if (!valid) return;
+
+      const btn = document.getElementById("btn-save-grade");
+      btn.disabled = true;
+      btn.textContent = "Đang lưu điểm...";
+
+      try {
+        const updated = await api.update("submissions", sub.id, {
+          score: scoreVal,
+          feedback,
+          status: "graded",
+          gradedAt: new Date().toISOString(),
+        });
+        const idx = state.submissions.findIndex((s) => String(s.id) === String(sub.id));
+        if (idx !== -1 && updated) state.submissions[idx] = updated;
+        showToast(`Đã lưu điểm ${scoreVal}/10 và gửi phản hồi cho ${stu.name}!`, "success");
+        renderPage();
+      } catch {
+        showToast("Không thể lưu kết quả chấm bài. Vui lòng thử lại.", "error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
   }
 
   function formatDateTime(iso) {
