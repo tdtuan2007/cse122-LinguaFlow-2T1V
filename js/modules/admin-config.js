@@ -133,7 +133,7 @@ if (sessionUser) {
         <div class="card-header" style="flex-wrap:wrap;">
           <div>
             <h2 class="card-title">1. Danh mục Chủ đề học tập (Topics)</h2>
-            <p class="text-caption">Thêm, chỉnh sửa cấp độ/mô tả hoặc quản lý danh mục chủ đề học liệu</p>
+            <p class="text-caption">Thêm, chỉnh sửa cấp độ/mô tả hoặc lưu trữ mềm (Archive) chủ đề học liệu</p>
           </div>
           <button type="button" class="btn btn-primary btn-sm" id="btn-new-topic">+ Thêm chủ đề mới</button>
         </div>
@@ -267,6 +267,11 @@ if (sessionUser) {
                     </td>
                     <td style="text-align:right;white-space:nowrap;">
                       <button type="button" class="btn btn-secondary btn-sm" data-edit-topic="${t.id}">Sửa</button>
+                      ${
+                        isArchived
+                          ? `<button type="button" class="btn btn-primary btn-sm" data-restore-topic="${t.id}">Mở lại</button>`
+                          : `<button type="button" class="btn btn-danger-soft btn-sm" data-archive-topic="${t.id}">Lưu trữ</button>`
+                      }
                     </td>
                   </tr>
                 `;
@@ -281,6 +286,36 @@ if (sessionUser) {
       btn.addEventListener("click", () => {
         const found = state.topics.find((t) => String(t.id) === String(btn.dataset.editTopic));
         if (found) openTopicModal(found);
+      });
+    });
+
+    host.querySelectorAll("[data-archive-topic]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.dataset.archiveTopic;
+        btn.disabled = true;
+        try {
+          await api.archive("topics", id);
+          showToast("Đã chuyển chủ đề sang trạng thái Lưu trữ (Archive).", "success");
+          await loadData();
+        } catch {
+          showToast("Không thể lưu trữ chủ đề!", "error");
+          btn.disabled = false;
+        }
+      });
+    });
+
+    host.querySelectorAll("[data-restore-topic]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.dataset.restoreTopic;
+        btn.disabled = true;
+        try {
+          await api.update("topics", id, { status: "active" });
+          showToast("Đã mở lại chủ đề thành công!", "success");
+          await loadData();
+        } catch {
+          showToast("Không thể mở lại chủ đề!", "error");
+          btn.disabled = false;
+        }
       });
     });
   }
