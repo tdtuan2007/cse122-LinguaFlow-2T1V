@@ -16,13 +16,25 @@ import { renderAppShell } from "./layout.js";
 const sessionUser = requireRole(["student", "admin"]);
 
 if (sessionUser) {
+  const LETTERS = ["A", "B", "C", "D"];
+
   const state = {
     quizzes: [],
     topicsMap: new Map(),
     myResults: [],
     filterLevel: "ALL",
     searchQuery: "",
+    // Active quiz session state
+    mode: "catalog", // catalog | taking
+    activeQuiz: null,
+    currentQIdx: 0,
+    selections: {}, // { qIdx: optIdx }
+    checkedMap: {}, // { qIdx: true }
+    remainingSec: 0,
+    totalDurationSec: 0,
   };
+
+  let countdownHandle = null;
 
   renderAppShell({
     role: "student",
@@ -33,7 +45,9 @@ if (sessionUser) {
     showSearch: true,
     onSearch: (val) => {
       state.searchQuery = val.trim().toLowerCase();
-      renderCatalogView();
+      if (state.mode === "catalog") {
+        renderPage();
+      }
     },
   });
 
@@ -60,6 +74,63 @@ if (sessionUser) {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return iso;
     return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+  }
+
+  function stopTimer() {
+    if (countdownHandle) {
+      clearInterval(countdownHandle);
+      countdownHandle = null;
+    }
+  }
+
+  function startQuiz(quizId) {
+    const quiz = state.quizzes.find((q) => String(q.id) === String(quizId));
+    if (!quiz || !Array.isArray(quiz.questions) || quiz.questions.length === 0) {
+      showToast("Bài Quiz này chưa có câu hỏi nào.", "error");
+      return;
+    }
+
+    stopTimer();
+    const durationSec = Math.max(60, (Number(quiz.durationMinutes) || 10) * 60);
+    state.mode = "taking";
+    state.activeQuiz = quiz;
+    state.currentQIdx = 0;
+    state.selections = {};
+    state.checkedMap = {};
+    state.totalDurationSec = durationSec;
+    state.remainingSec = durationSec;
+
+    countdownHandle = setInterval(() => {
+      state.remainingSec -= 1;
+      const timerEl = document.getElementById("sq-timer-pill");
+      if (timerEl) {
+        timerEl.textContent = `⏱ ${formatSec(state.remainingSec)}`;
+        timerEl.classList.toggle("sq-timer-urgent", state.remainingSec <= 60);
+      }
+      if (state.remainingSec <= 0) {
+        stopTimer();
+        gradeAllQuestions();
+        showToast("Hết thời gian làm bài! Đã chấm đáp án tất cả câu hỏi.", "error");
+      }
+    }, 1000);
+
+    renderPage();
+  }
+
+  function gradeAllQuestions() {
+    if (!state.activeQuiz) return;
+    stopTimer();
+    const questions = state.activeQuiz.questions || [];
+    let correctCount = 0;
+    questions.forEach((q, idx) => {
+      state.checkedMap[idx] = true;
+      if (state.selections[idx] === q.answer) {
+        correctCount += 1;
+      }
+    });
+    const score = questions.length > 0 ? Number(((correctCount / questions.length) * 10).toFixed(1)) : 0;
+    showToast(`Kết quả tạm tính: ${score}/10 (${correctCount}/${questions.length} câu đúng).`, "success");
+    renderPage();
   }
 
   function renderCatalogView() {
@@ -180,17 +251,199 @@ if (sessionUser) {
       const btn = e.target.closest("button[data-level]");
       if (!btn) return;
       state.filterLevel = btn.dataset.level || "ALL";
-      renderCatalogView();
+      renderPage();
     });
 
     root.querySelectorAll(".sq-start-btn[data-quiz-id]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const quiz = state.quizzes.find((q) => String(q.id) === String(btn.dataset.quizId));
-        if (quiz) {
-          showToast(`Đã chọn bài Quiz: "${quiz.title}" (${(quiz.questions || []).length} câu).`, "success");
-        }
-      });
+      btn.addEventListener("click", () => startQuiz(btn.dataset.quizId));
     });
+  }
+
+  function renderTakingView() {
+    const quiz = state.activeQuiz;
+    const questions = quiz.questions || [];
+    const q = questions[state.currentQIdx];
+    const selectedOpt = state.selections[state.currentQIdx];
+    const isChecked = Boolean(state.checkedMap[state.currentQIdx]);
+    const isCorrect = isChecked && selectedOpt === q.answer;
+    const answeredTotal = Object.keys(state.selections).length;
+
+    const paletteHtml = questions
+      .map((item, idx) => {
+        let cls = "sq-pal-btn";
+        let suffix = "";
+        if (idx === state.currentQIdx) cls += " is-current";
+        if (state.checkedMap[idx]) {
+          if (state.selections[idx] === item.answer) {
+            cls += " is-correct";
+            suffix = " ✓";
+          } else {
+            cls += " is-wrong";
+            suffix = " ✕";
+          }
+        } else if (state.selections[idx] !== undefined) {
+          cls += " is-answered";
+        }
+        return `<button type="button" class="${cls}" data-q-idx="${idx}">Câu ${idx + 1}${suffix}</button>`;
+      })
+      .join("");
+
+    const optionsHtml = q.options
+      .map((opt, idx) => {
+        let cls = "quiz-option";
+        let tag = "";
+        if (isChecked) {
+          if (idx === q.answer) {
+            cls += " is-correct";
+            tag = `<span class="quiz-status-tag">✓ Đáp án đúng</span>`;
+          } else if (idx === selectedOpt) {
+            cls += " is-wrong";
+            tag = `<span class="quiz-status-tag">✕ Bạn đã chọn</span>`;
+          }
+        } else if (idx === selectedOpt) {
+          cls += " is-selected";
+        }
+
+        return `
+          <button
+            type="button"
+            class="${cls}"
+            data-opt-idx="${idx}"
+            ${isChecked ? "disabled" : ""}
+          >
+            <span class="quiz-letter">${LETTERS[idx] || idx + 1}</span>
+            <span class="quiz-opt-label">${escapeHtml(opt)}</span>
+            ${tag}
+          </button>
+        `;
+      })
+      .join("");
+
+    const explanationHtml = isChecked
+      ? `
+        <div class="explanation-box" role="status">
+          <div style="font-weight:800;margin-bottom:4px;">
+            ${isCorrect ? "✓ Chính xác! Giải thích chi tiết:" : "✕ Chưa chính xác — Lý do đáp án đúng:"}
+          </div>
+          <div>${escapeHtml(q.explanation || "Xem lại kiến thức ngữ pháp và từ vựng liên quan.")}</div>
+        </div>
+      `
+      : "";
+
+    root.innerHTML = `
+      <!-- Quiz Header Bar -->
+      <div class="card sq-active-header mb-4">
+        <div class="sq-active-top">
+          <div>
+            <span class="badge badge-teal">CEFR ${escapeHtml(quiz.level || "B1")}</span>
+            <h1 class="text-h3 mt-2">${escapeHtml(quiz.title)}</h1>
+          </div>
+          <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+            <span class="badge badge-amber sq-timer-pill ${state.remainingSec <= 60 ? "sq-timer-urgent" : ""}" id="sq-timer-pill">
+              ⏱ ${formatSec(state.remainingSec)}
+            </span>
+            <span class="badge badge-info">Đã chọn ${answeredTotal} / ${questions.length}</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="sq-btn-exit">← Danh sách Quiz</button>
+          </div>
+        </div>
+
+        <div class="sq-palette" id="sq-palette" role="navigation" aria-label="Danh sách câu hỏi">
+          ${paletteHtml}
+        </div>
+      </div>
+
+      <!-- Active Question Card -->
+      <section class="card sq-question-card" aria-labelledby="sq-q-heading">
+        <div class="preview-stage-top">
+          <span class="badge badge-teal">CÂU ${state.currentQIdx + 1} / ${questions.length}</span>
+          <span class="text-caption">Chọn đáp án rồi bấm “Kiểm tra câu này” để xem giải thích ngay</span>
+        </div>
+
+        <h2 class="text-h3 preview-quiz-question" id="sq-q-heading">
+          Câu ${state.currentQIdx + 1}: ${escapeHtml(q.question)}
+        </h2>
+
+        <div class="preview-quiz-options" id="sq-options">
+          ${optionsHtml}
+        </div>
+
+        ${explanationHtml}
+
+        <div class="sq-question-footer">
+          <button type="button" class="btn btn-secondary" id="sq-btn-prev" ${state.currentQIdx === 0 ? "disabled" : ""}>
+            ← Câu trước
+          </button>
+
+          <div class="flex gap-2" style="flex-wrap:wrap;">
+            ${
+              !isChecked
+                ? `<button type="button" class="btn btn-accent" id="sq-btn-check" ${selectedOpt === undefined ? "disabled" : ""}>
+                    Kiểm tra câu này
+                  </button>`
+                : ""
+            }
+            ${
+              state.currentQIdx < questions.length - 1
+                ? `<button type="button" class="btn btn-primary" id="sq-btn-next">Câu tiếp theo →</button>`
+                : `<button type="button" class="btn btn-primary" id="sq-btn-submit">Chấm toàn bộ bài</button>`
+            }
+          </div>
+        </div>
+      </section>
+    `;
+
+    document.getElementById("sq-btn-exit")?.addEventListener("click", () => {
+      stopTimer();
+      state.mode = "catalog";
+      renderPage();
+    });
+
+    document.getElementById("sq-palette")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-q-idx]");
+      if (!btn) return;
+      state.currentQIdx = Number(btn.dataset.qIdx) || 0;
+      renderPage();
+    });
+
+    document.getElementById("sq-options")?.addEventListener("click", (e) => {
+      if (isChecked) return;
+      const btn = e.target.closest("button[data-opt-idx]");
+      if (!btn) return;
+      state.selections[state.currentQIdx] = Number(btn.dataset.optIdx);
+      renderPage();
+    });
+
+    document.getElementById("sq-btn-check")?.addEventListener("click", () => {
+      if (state.selections[state.currentQIdx] === undefined) return;
+      state.checkedMap[state.currentQIdx] = true;
+      const ok = state.selections[state.currentQIdx] === q.answer;
+      showToast(ok ? "Chính xác!" : "Chưa đúng — xem giải thích bên dưới nhé!", ok ? "success" : "error");
+      renderPage();
+    });
+
+    document.getElementById("sq-btn-prev")?.addEventListener("click", () => {
+      if (state.currentQIdx > 0) {
+        state.currentQIdx -= 1;
+        renderPage();
+      }
+    });
+
+    document.getElementById("sq-btn-next")?.addEventListener("click", () => {
+      if (state.currentQIdx < questions.length - 1) {
+        state.currentQIdx += 1;
+        renderPage();
+      }
+    });
+
+    document.getElementById("sq-btn-submit")?.addEventListener("click", gradeAllQuestions);
+  }
+
+  function renderPage() {
+    if (state.mode === "taking" && state.activeQuiz) {
+      renderTakingView();
+    } else {
+      renderCatalogView();
+    }
   }
 
   async function loadQuizzes() {
@@ -210,12 +463,13 @@ if (sessionUser) {
         .filter((r) => String(r.studentId) === String(sessionUser.id))
         .sort((a, b) => new Date(b.completedAt || b.createdAt) - new Date(a.completedAt || a.createdAt));
 
-      renderCatalogView();
+      renderPage();
     } catch (err) {
       console.error("Failed to load quizzes:", err);
       renderError(root, loadQuizzes);
     }
   }
 
+  window.addEventListener("beforeunload", stopTimer);
   loadQuizzes();
 }
