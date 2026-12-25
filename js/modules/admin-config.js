@@ -260,7 +260,8 @@ if (sessionUser) {
               .join("")}
           </div>
 
-          <div class="flex items-center justify-end gap-2" style="padding-top:12px;border-top:1px solid var(--color-border);flex-wrap:wrap;">
+          <div class="flex items-center justify-between gap-2" style="padding-top:12px;border-top:1px solid var(--color-border);flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-config">Khôi phục mặc định</button>
             <button type="button" class="btn btn-primary btn-sm" id="btn-save-config">Lưu cấu hình hệ thống</button>
           </div>
         </section>
@@ -471,6 +472,13 @@ if (sessionUser) {
 
       saveSystemConfig(state.config);
       showToast("Đã lưu cấu hình cấp độ CEFR & loại bài luyện!", "success");
+      renderPage();
+    });
+
+    document.getElementById("btn-reset-config").addEventListener("click", () => {
+      state.config = structuredClone(DEFAULT_CONFIG);
+      saveSystemConfig(state.config);
+      showToast("Đã khôi phục cấu hình chương trình mặc định!", "success");
       renderPage();
     });
   }
