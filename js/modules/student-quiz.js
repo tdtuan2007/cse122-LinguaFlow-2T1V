@@ -25,13 +25,15 @@ if (sessionUser) {
     filterLevel: "ALL",
     searchQuery: "",
     // Active quiz session state
-    mode: "catalog", // catalog | taking
+    mode: "catalog", // catalog | taking | summary
     activeQuiz: null,
     currentQIdx: 0,
     selections: {}, // { qIdx: optIdx }
     checkedMap: {}, // { qIdx: true }
     remainingSec: 0,
     totalDurationSec: 0,
+    latestSummary: null,
+    isSubmitting: false,
   };
 
   let countdownHandle = null;
@@ -99,6 +101,7 @@ if (sessionUser) {
     state.checkedMap = {};
     state.totalDurationSec = durationSec;
     state.remainingSec = durationSec;
+    state.latestSummary = null;
 
     countdownHandle = setInterval(() => {
       state.remainingSec -= 1;
@@ -109,17 +112,19 @@ if (sessionUser) {
       }
       if (state.remainingSec <= 0) {
         stopTimer();
-        gradeAllQuestions();
-        showToast("Hết thời gian làm bài! Đã chấm đáp án tất cả câu hỏi.", "error");
+        showToast("Hết thời gian làm bài! Hệ thống tự động chấm điểm.", "error");
+        finishQuiz();
       }
     }, 1000);
 
     renderPage();
   }
 
-  function gradeAllQuestions() {
-    if (!state.activeQuiz) return;
+  async function finishQuiz() {
+    if (!state.activeQuiz || state.isSubmitting) return;
     stopTimer();
+    state.isSubmitting = true;
+
     const questions = state.activeQuiz.questions || [];
     let correctCount = 0;
     questions.forEach((q, idx) => {
@@ -128,9 +133,51 @@ if (sessionUser) {
         correctCount += 1;
       }
     });
-    const score = questions.length > 0 ? Number(((correctCount / questions.length) * 10).toFixed(1)) : 0;
-    showToast(`Kết quả tạm tính: ${score}/10 (${correctCount}/${questions.length} câu đúng).`, "success");
-    renderPage();
+
+    const totalQuestions = questions.length;
+    const score = totalQuestions > 0 ? Number(((correctCount / totalQuestions) * 10).toFixed(1)) : 0;
+    const timeSpentSec = Math.max(5, state.totalDurationSec - state.remainingSec);
+    const nowIso = new Date().toISOString();
+
+    try {
+      const savedResult = await api.create("quizResults", {
+        quizId: state.activeQuiz.id,
+        studentId: sessionUser.id,
+        score,
+        correctCount,
+        totalQuestions,
+        timeSpentSec,
+        status: "completed",
+        completedAt: nowIso,
+      });
+
+      state.myResults.unshift(savedResult);
+
+      await api.create("progressLogs", {
+        studentId: sessionUser.id,
+        activityType: "quiz",
+        targetId: state.activeQuiz.id,
+        durationMinutes: Math.max(1, Math.round(timeSpentSec / 60)),
+        score,
+        status: "completed",
+        loggedAt: nowIso,
+      });
+
+      showToast(`Đã nộp bài Quiz! Kết quả: ${score}/10 (${correctCount}/${totalQuestions} câu đúng).`, "success");
+    } catch (err) {
+      console.error("Failed to save quiz result:", err);
+      showToast("Đã chấm điểm nhưng không thể lưu lịch sử lúc này.", "error");
+    } finally {
+      state.latestSummary = {
+        score,
+        correctCount,
+        totalQuestions,
+        timeSpentSec,
+      };
+      state.mode = "summary";
+      state.isSubmitting = false;
+      renderPage();
+    }
   }
 
   function renderCatalogView() {
@@ -385,7 +432,12 @@ if (sessionUser) {
             ${
               state.currentQIdx < questions.length - 1
                 ? `<button type="button" class="btn btn-primary" id="sq-btn-next">Câu tiếp theo →</button>`
-                : `<button type="button" class="btn btn-primary" id="sq-btn-submit">Chấm toàn bộ bài</button>`
+                : `<button type="button" class="btn btn-primary" id="sq-btn-submit">Nộp bài &amp; Lưu điểm</button>`
+            }
+            ${
+              state.currentQIdx < questions.length - 1
+                ? `<button type="button" class="btn btn-secondary" id="sq-btn-submit-early">Nộp bài</button>`
+                : ""
             }
           </div>
         </div>
@@ -435,12 +487,78 @@ if (sessionUser) {
       }
     });
 
-    document.getElementById("sq-btn-submit")?.addEventListener("click", gradeAllQuestions);
+    document.getElementById("sq-btn-submit")?.addEventListener("click", finishQuiz);
+    document.getElementById("sq-btn-submit-early")?.addEventListener("click", finishQuiz);
+  }
+
+  function renderSummaryView() {
+    const quiz = state.activeQuiz;
+    const sum = state.latestSummary;
+    const questions = quiz?.questions || [];
+
+    const breakdownHtml = questions
+      .map((q, idx) => {
+        const picked = state.selections[idx];
+        const ok = picked === q.answer;
+        const pickedLabel =
+          picked !== undefined ? `${LETTERS[picked]}. ${q.options[picked]}` : "Chưa chọn đáp án";
+        const correctLabel = `${LETTERS[q.answer]}. ${q.options[q.answer]}`;
+
+        return `
+          <article class="sq-review-item ${ok ? "is-correct" : "is-wrong"}">
+            <div class="flex items-center justify-between gap-2" style="flex-wrap:wrap;margin-bottom:6px;">
+              <strong>Câu ${idx + 1}: ${escapeHtml(q.question)}</strong>
+              <span class="badge ${ok ? "badge-success" : "badge-danger"}">${ok ? "✓ Đúng" : "✕ Sai"}</span>
+            </div>
+            <div class="text-caption">
+              Bạn chọn: <strong>${escapeHtml(pickedLabel)}</strong> · Đáp án đúng: <strong>${escapeHtml(correctLabel)}</strong>
+            </div>
+            <div class="explanation-box" style="margin-top:8px;">
+              <strong>Giải thích:</strong> ${escapeHtml(q.explanation || "")}
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+
+    root.innerHTML = `
+      <section class="card sq-summary-hero mb-4" style="text-align:center;">
+        <span class="badge ${sum.score >= 8 ? "badge-success" : "badge-amber"}">HOÀN THÀNH BÀI QUIZ</span>
+        <h1 class="text-h2 mt-2">${escapeHtml(quiz.title)}</h1>
+        <div class="kpi-value" style="font-size:44px;line-height:52px;margin:12px 0;">
+          ${sum.score} / 10 điểm
+        </div>
+        <p class="text-body text-muted">
+          Trả lời đúng <strong>${sum.correctCount} / ${sum.totalQuestions}</strong> câu · Thời gian làm bài: <strong>${formatSec(sum.timeSpentSec)}</strong>
+        </p>
+
+        <div class="flex gap-3 mt-4" style="justify-content:center;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" id="sq-btn-retake">Làm lại Quiz này</button>
+          <button type="button" class="btn btn-secondary" id="sq-btn-back-catalog">← Chọn bài Quiz khác</button>
+          <a class="btn btn-ghost" href="student-dashboard.html">Xem Dashboard</a>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="sq-review-heading">
+        <div class="card-header">
+          <h2 class="card-title" id="sq-review-heading">Chi tiết đáp án &amp; Giải thích từng câu</h2>
+        </div>
+        <div class="sq-review-list">${breakdownHtml}</div>
+      </section>
+    `;
+
+    document.getElementById("sq-btn-retake")?.addEventListener("click", () => startQuiz(quiz.id));
+    document.getElementById("sq-btn-back-catalog")?.addEventListener("click", () => {
+      state.mode = "catalog";
+      renderPage();
+    });
   }
 
   function renderPage() {
     if (state.mode === "taking" && state.activeQuiz) {
       renderTakingView();
+    } else if (state.mode === "summary" && state.activeQuiz && state.latestSummary) {
+      renderSummaryView();
     } else {
       renderCatalogView();
     }

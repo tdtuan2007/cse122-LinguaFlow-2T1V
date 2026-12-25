@@ -1997,3 +1997,128 @@
     width: 100%;
   }
 }
+
+
+/* Student Quiz Page (pages/student-quiz.html) */
+.sq-quiz-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sq-quiz-card .btn {
+  margin-top: auto;
+}
+
+.sq-active-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.sq-timer-pill {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  padding: 6px 12px;
+}
+
+.sq-timer-urgent {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.sq-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sq-pal-btn {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sq-pal-btn.is-current {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+.sq-pal-btn.is-answered:not(.is-current) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.sq-pal-btn.is-correct:not(.is-current) {
+  border-color: var(--color-success);
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.sq-pal-btn.is-wrong:not(.is-current) {
+  border-color: var(--color-danger);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.sq-question-card {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 26px;
+}
+
+.sq-question-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.sq-review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sq-review-item {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-border);
+  background: var(--color-surface-subtle);
+}
+
+.sq-review-item.is-correct {
+  border-color: rgba(22, 163, 74, 0.45);
+}
+
+.sq-review-item.is-wrong {
+  border-color: rgba(220, 38, 38, 0.45);
+}
+
+@media (max-width: 768px) {
+  .sq-question-card {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 480px) {
+  .sq-question-footer .btn {
+    width: 100%;
+  }
+}
