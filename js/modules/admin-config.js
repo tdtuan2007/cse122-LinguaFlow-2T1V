@@ -11,29 +11,63 @@ import { renderAppShell } from "./layout.js";
 const CONFIG_STORAGE_KEY = "linguaflow_admin_config";
 const ALL_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
 
-const DEFAULT_COUNTS = {
-  enabledLevels: 5,
-  totalLevels: 6,
-  enabledPractices: 4,
-  totalPractices: 4,
+const DEFAULT_CONFIG = {
+  cefrLevels: [
+    { code: "A1", label: "Nhập môn (Beginner)", targetWords: 150, enabled: true },
+    { code: "A2", label: "Sơ cấp (Elementary)", targetWords: 300, enabled: true },
+    { code: "B1", label: "Trung cấp (Intermediate)", targetWords: 500, enabled: true },
+    { code: "B2", label: "Trung cao cấp (Upper-Int)", targetWords: 800, enabled: true },
+    { code: "C1", label: "Cao cấp (Advanced)", targetWords: 1200, enabled: true },
+    { code: "C2", label: "Thành thạo (Proficiency)", targetWords: 1600, enabled: false },
+  ],
+  practiceTypes: [
+    {
+      key: "flashcard",
+      name: "Flashcard 2 mặt & IPA",
+      desc: "Lật thẻ 3D, phát âm giọng đọc chuẩn và đánh dấu Ghi nhớ / Cần ôn.",
+      badge: "Mục 11 · #1",
+      enabled: true,
+    },
+    {
+      key: "listening",
+      name: "Luyện nghe điền từ & Transcript",
+      desc: "Audio phân cấp theo trình độ, điền chỗ trống và đối chiếu từng câu.",
+      badge: "Mục 11 · #2",
+      enabled: true,
+    },
+    {
+      key: "quiz",
+      name: "Trắc nghiệm Quiz giải thích sai",
+      desc: "Đếm giờ làm bài, chấm ngay và hiển thị giải thích rõ nguyên nhân đúng/sai.",
+      badge: "Mục 11 · #3",
+      enabled: true,
+    },
+    {
+      key: "submission",
+      name: "Nộp bài Nói / Viết & Chấm Rubric",
+      desc: "Ghi âm mô phỏng hoặc soạn bài viết để Giảng viên chấm điểm & phản hồi.",
+      badge: "Tương tác GV",
+      enabled: true,
+    },
+  ],
 };
 
-function getSavedConfigSummary() {
+function loadSystemConfig() {
   try {
     const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
-    if (!raw) return DEFAULT_COUNTS;
+    if (!raw) return structuredClone(DEFAULT_CONFIG);
     const parsed = JSON.parse(raw);
-    const cefr = Array.isArray(parsed.cefrLevels) ? parsed.cefrLevels : [];
-    const prac = Array.isArray(parsed.practiceTypes) ? parsed.practiceTypes : [];
     return {
-      enabledLevels: cefr.length ? cefr.filter((l) => l.enabled).length : DEFAULT_COUNTS.enabledLevels,
-      totalLevels: cefr.length || DEFAULT_COUNTS.totalLevels,
-      enabledPractices: prac.length ? prac.filter((p) => p.enabled).length : DEFAULT_COUNTS.enabledPractices,
-      totalPractices: prac.length || DEFAULT_COUNTS.totalPractices,
+      cefrLevels: Array.isArray(parsed.cefrLevels) ? parsed.cefrLevels : structuredClone(DEFAULT_CONFIG.cefrLevels),
+      practiceTypes: Array.isArray(parsed.practiceTypes) ? parsed.practiceTypes : structuredClone(DEFAULT_CONFIG.practiceTypes),
     };
   } catch {
-    return DEFAULT_COUNTS;
+    return structuredClone(DEFAULT_CONFIG);
   }
+}
+
+function saveSystemConfig(cfg) {
+  localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(cfg));
 }
 
 const sessionUser = requireRole(["admin"]);
@@ -44,6 +78,7 @@ if (sessionUser) {
     vocabSets: [],
     listeningLessons: [],
     quizzes: [],
+    config: loadSystemConfig(),
     statusFilter: "all",
     levelFilter: "all",
     searchTerm: "",
@@ -86,7 +121,8 @@ if (sessionUser) {
   function renderPage() {
     const activeTopics = state.topics.filter((t) => t.status !== "archived").length;
     const archivedTopics = state.topics.length - activeTopics;
-    const summary = getSavedConfigSummary();
+    const enabledLevels = state.config.cefrLevels.filter((l) => l.enabled).length;
+    const enabledPractices = state.config.practiceTypes.filter((p) => p.enabled).length;
 
     root.innerHTML = `
       <!-- 4 KPI Cards -->
@@ -112,7 +148,7 @@ if (sessionUser) {
         <article class="kpi-card">
           <div>
             <div class="kpi-label">Cấp độ CEFR mở</div>
-            <div class="kpi-value">${summary.enabledLevels} / ${summary.totalLevels}</div>
+            <div class="kpi-value">${enabledLevels} / ${state.config.cefrLevels.length}</div>
             <div class="kpi-meta">Thang chuẩn Châu Âu A1–C2</div>
           </div>
           <span class="kpi-icon info">CE</span>
@@ -121,7 +157,7 @@ if (sessionUser) {
         <article class="kpi-card">
           <div>
             <div class="kpi-label">Loại bài luyện bật</div>
-            <div class="kpi-value">${summary.enabledPractices} / ${summary.totalPractices}</div>
+            <div class="kpi-value">${enabledPractices} / ${state.config.practiceTypes.length}</div>
             <div class="kpi-meta">Đồng bộ LocalStorage hệ thống</div>
           </div>
           <span class="kpi-icon success">✓</span>
@@ -155,6 +191,80 @@ if (sessionUser) {
 
         <div id="topics-table-host"></div>
       </section>
+
+      <!-- Section 2: CEFR Levels & Practice Types -->
+      <div class="bento-grid">
+        <!-- CEFR Config Card -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">2. Cấu hình thang cấp độ CEFR</h2>
+              <p class="text-caption">Bật/tắt cấp độ hiển thị và điều chỉnh mục tiêu số từ chuẩn</p>
+            </div>
+            <span class="badge badge-info">A1 → C2</span>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+            ${state.config.cefrLevels
+              .map(
+                (lv, idx) => `
+              <div class="flex items-center justify-between gap-3" style="padding:10px 12px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface-subtle);">
+                <div class="flex items-center gap-3" style="min-width:0;">
+                  <span class="badge ${lv.enabled ? "badge-teal" : "badge-neutral"}" style="min-width:40px;justify-content:center;">${lv.code}</span>
+                  <div style="min-width:0;">
+                    <div style="font-size:13.5px;font-weight:700;color:var(--color-ink);">${escapeHtml(lv.label)}</div>
+                    <div class="text-caption">Mục tiêu chuẩn: ${lv.targetWords} từ vựng</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <input type="number" class="form-control" data-cefr-words="${idx}" value="${lv.targetWords}" min="50" max="5000" step="50" aria-label="Số từ mục tiêu ${lv.code}" style="min-height:34px;width:84px;padding:4px 8px;font-size:12.5px;" />
+                  <label class="toggle-switch" title="Bật/tắt cấp độ ${lv.code}">
+                    <input type="checkbox" data-cefr-toggle="${idx}" ${lv.enabled ? "checked" : ""} />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>`
+              )
+              .join("")}
+          </div>
+        </section>
+
+        <!-- Practice Types Config Card -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">3. Loại hình bài luyện tập</h2>
+              <p class="text-caption">Quản lý các phân hệ học liệu được kích hoạt trên LinguaFlow</p>
+            </div>
+            <span class="badge badge-amber">4 Kỹ năng</span>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+            ${state.config.practiceTypes
+              .map(
+                (pt, idx) => `
+              <div class="flex items-center justify-between gap-3" style="padding:12px 14px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface-subtle);">
+                <div style="min-width:0;">
+                  <div class="flex items-center gap-2" style="margin-bottom:3px;flex-wrap:wrap;">
+                    <strong style="font-size:13.5px;color:var(--color-ink);">${escapeHtml(pt.name)}</strong>
+                    <span class="badge badge-teal" style="font-size:10.5px;">${pt.badge}</span>
+                  </div>
+                  <div class="text-caption">${escapeHtml(pt.desc)}</div>
+                </div>
+                <label class="toggle-switch" title="Bật/tắt ${escapeHtml(pt.name)}">
+                  <input type="checkbox" data-practice-toggle="${idx}" ${pt.enabled ? "checked" : ""} />
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>`
+              )
+              .join("")}
+          </div>
+
+          <div class="flex items-center justify-end gap-2" style="padding-top:12px;border-top:1px solid var(--color-border);flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-save-config">Lưu cấu hình hệ thống</button>
+          </div>
+        </section>
+      </div>
 
       <!-- Create / Edit Topic Modal -->
       <div class="modal-backdrop" id="topic-modal" role="dialog" aria-modal="true" aria-labelledby="topic-modal-title">
@@ -345,6 +455,24 @@ if (sessionUser) {
     });
 
     document.getElementById("topic-form").addEventListener("submit", handleTopicSubmit);
+
+    document.getElementById("btn-save-config").addEventListener("click", () => {
+      state.config.cefrLevels.forEach((lv, idx) => {
+        const toggle = root.querySelector(`[data-cefr-toggle="${idx}"]`);
+        const words = root.querySelector(`[data-cefr-words="${idx}"]`);
+        if (toggle) lv.enabled = toggle.checked;
+        if (words) lv.targetWords = Math.max(50, Number(words.value) || lv.targetWords);
+      });
+
+      state.config.practiceTypes.forEach((pt, idx) => {
+        const toggle = root.querySelector(`[data-practice-toggle="${idx}"]`);
+        if (toggle) pt.enabled = toggle.checked;
+      });
+
+      saveSystemConfig(state.config);
+      showToast("Đã lưu cấu hình cấp độ CEFR & loại bài luyện!", "success");
+      renderPage();
+    });
   }
 
   function openTopicModal(topic) {
