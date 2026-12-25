@@ -1699,9 +1699,8 @@
   }
 }
 
-
 /* ==========================================================================
-   TASK-07: Student Listening Layout, Waveform Player & Responsive CSS
+   TASK-07: Student Listening, Student Quiz & Student Submission Layout + CSS
    SV1 — Nguyễn Hoàng Tùng (2551271233)
    ========================================================================== */
 
@@ -1974,31 +1973,6 @@
   margin-top: 4px;
 }
 
-/* Student Listening Responsive Breakpoints */
-@media (max-width: 1024px) {
-  .sl-workspace {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 768px) {
-  .sl-passage-box {
-    font-size: 14.5px;
-    padding: 14px;
-  }
-
-  .sl-blank {
-    width: 108px;
-  }
-}
-
-@media (max-width: 480px) {
-  .sl-action-row .btn {
-    width: 100%;
-  }
-}
-
-
 /* Student Quiz Page (pages/student-quiz.html) */
 .sq-quiz-card {
   display: flex;
@@ -2111,14 +2085,170 @@
   border-color: rgba(220, 38, 38, 0.45);
 }
 
+/* Student Submission Page (pages/student-submission.html) */
+.ss-workspace {
+  grid-template-columns: 1fr 1.35fr;
+  align-items: start;
+}
+
+.ss-asg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ss-asg-item {
+  width: 100%;
+  text-align: left;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  cursor: pointer;
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.ss-asg-item:hover {
+  border-color: var(--color-primary);
+}
+
+.ss-asg-item.is-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-bg);
+  box-shadow: var(--shadow-xs);
+}
+
+.ss-asg-item-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--color-ink);
+}
+
+.ss-detail-head {
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.ss-score-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--color-success-soft);
+  border: 1.5px solid rgba(22, 163, 74, 0.4);
+  margin-bottom: 16px;
+}
+
+.ss-score-val {
+  font-size: 36px;
+  line-height: 1;
+  font-weight: 800;
+  color: var(--color-success);
+}
+
+.ss-score-val span {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.ss-submitted-box {
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  margin-bottom: 14px;
+}
+
+.ss-feedback-box {
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-bg);
+  border-left: 4px solid var(--color-primary);
+}
+
+.ss-recorder-box {
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-bg);
+  border: 1.5px dashed var(--color-primary);
+}
+
+.ss-wave-shell {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #042f2e 0%, #0d3f3d 100%);
+}
+
+.ss-wave-shell.is-live .audio-wave span.active {
+  background: #f59e0b;
+}
+
+.ss-audio-preview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-info-soft);
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.ss-rec-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ss-textarea {
+  min-height: 140px;
+}
+
+/* TASK-07 Responsive Breakpoints */
+@media (max-width: 1024px) {
+  .sl-workspace,
+  .ss-workspace {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 768px) {
   .sq-question-card {
     padding: 18px;
   }
+
+  .sl-passage-box {
+    font-size: 14.5px;
+    padding: 14px;
+  }
+
+  .sl-blank {
+    width: 108px;
+  }
 }
 
 @media (max-width: 480px) {
-  .sq-question-footer .btn {
+  .sl-action-row .btn,
+  .sq-question-footer .btn,
+  .ss-rec-controls .btn {
     width: 100%;
+  }
+
+  .ss-score-banner {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }

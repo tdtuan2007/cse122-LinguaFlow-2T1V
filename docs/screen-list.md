@@ -12,9 +12,9 @@
 | 03 | `pages/register.html` | Khách | Đăng ký tài khoản SV/GV, chọn cấp độ đầu vào | C | SV1 — Nguyễn Hoàng Tùng | `feature/SV1` | Figma: Xong / Code: Xong | `SV1-03-register.mp4` |
 | 04 | `pages/student-dashboard.html` | Sinh viên | KPI từ đã học, điểm quiz, giờ luyện, biểu đồ & Streak | R | SV1 — Nguyễn Hoàng Tùng | `feature/SV1` | Figma: Xong / Code: Xong | `SV1-04-student-dashboard.mp4` |
 | 05 | `pages/student-flashcard.html` | Sinh viên | Flashcard 2 mặt 3D, IPA, phát âm, Ghi nhớ / Cần ôn | R/U | SV1 — Nguyễn Hoàng Tùng | `feature/SV1` | Figma: Xong / Code: Xong | `SV1-05-student-flashcard.mp4` |
-| 06 | `pages/student-listening.html` | Sinh viên | Audio giả lập, điền từ chỗ trống, bật/tắt Transcript | C/R | SV1 — Nguyễn Hoàng Tùng | `feature/SV1` | Figma: Xong / Code: Chưa làm | `SV1-06-student-listening.mp4` |
-| 07 | `pages/student-quiz.html` | Sinh viên | Trắc nghiệm đếm giờ, chấm ngay & giải thích đáp án | C/R | SV1 — Nguyễn Hoàng Tùng | `feature/SV1` | Figma: Xong / Code: Chưa làm | `SV1-07-student-quiz.mp4` |
-| 08 | `pages/student-submission.html` | Sinh viên | Nộp bài nói/viết theo bài giao, xem điểm & feedback | C/R | SV1 — Nguyễn Hoàng Tùng | `feature/SV1` | Figma: Xong / Code: Chưa làm | `SV1-08-student-submission.mp4` |
+| 06 | `pages/student-listening.html` | Sinh viên | Audio giả lập, điền từ chỗ trống, bật/tắt Transcript | C/R | SV1 — Nguyễn Hoàng Tùng | `feature/SV1` | Figma: Xong / Code: Xong | `SV1-06-student-listening.mp4` |
+| 07 | `pages/student-quiz.html` | Sinh viên | Trắc nghiệm đếm giờ, chấm ngay & giải thích đáp án | C/R | SV1 — Nguyễn Hoàng Tùng | `feature/SV1` | Figma: Xong / Code: Xong | `SV1-07-student-quiz.mp4` |
+| 08 | `pages/student-submission.html` | Sinh viên | Nộp bài nói/viết theo bài giao, xem điểm & feedback | C/R | SV1 — Nguyễn Hoàng Tùng | `feature/SV1` | Figma: Xong / Code: Xong | `SV1-08-student-submission.mp4` |
 | 09 | `pages/teacher-dashboard.html` | Giảng viên | Tổng quan lớp học, danh sách SV, điểm TB, lọc | R | SV2 — Nguyễn Đình Vũ | `feature/SV2` | Figma: Xong / Code: Chưa làm | `SV2-01-teacher-dashboard.mp4` |
 | 10 | `pages/teacher-vocab-manage.html` | Giảng viên | Quản lý chủ đề, bộ từ vựng & thẻ flashcard | C/R/U/A | SV2 — Nguyễn Đình Vũ | `feature/SV2` | Figma: Xong / Code: Chưa làm | `SV2-02-teacher-vocab-manage.mp4` |
 | 11 | `pages/teacher-content-build.html` | Giảng viên | Dựng bài nghe (transcript, blanks) & bộ câu hỏi quiz | C/R/U/A | SV2 — Nguyễn Đình Vũ | `feature/SV2` | Figma: Xong / Code: Chưa làm | `SV2-03-teacher-content-build.mp4` |
