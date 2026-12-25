@@ -1698,3 +1698,302 @@
     flex: 1 1 46%;
   }
 }
+
+
+/* ==========================================================================
+   TASK-07: Student Listening Layout, Waveform Player & Responsive CSS
+   SV1 — Nguyễn Hoàng Tùng (2551271233)
+   ========================================================================== */
+
+/* Listening Page (pages/student-listening.html) */
+.sl-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.sl-player {
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.sl-play-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: none;
+  background: var(--color-accent);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 6px 14px rgba(217, 119, 6, 0.35);
+  transition: transform var(--transition), background var(--transition);
+}
+
+.sl-play-btn:hover {
+  background: var(--color-accent-hover);
+  transform: scale(1.05);
+}
+
+.sl-player-mid {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sl-player-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f0fdfa;
+}
+
+.sl-time-pill {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: #5eead4;
+  white-space: nowrap;
+}
+
+.sl-speed-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.sl-speed-btn {
+  border: none;
+  border-radius: var(--radius-full);
+  padding: 6px 11px;
+  background: transparent;
+  color: #ccfbf1;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.sl-speed-btn.active {
+  background: #2dd4bf;
+  color: #042f2e;
+}
+
+.sl-transcript-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.1);
+  color: #f0fdfa;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sl-workspace {
+  grid-template-columns: 1.45fr 1fr;
+}
+
+.sl-passage-box {
+  margin-top: 16px;
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  font-size: 16px;
+  line-height: 2.3;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.sl-blank-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: baseline;
+}
+
+.sl-blank {
+  width: 132px;
+  font-size: 15px;
+}
+
+.sl-blank.is-correct {
+  border-bottom-color: var(--color-success);
+  background: var(--color-success-soft);
+  color: #15803d;
+}
+
+.sl-blank.is-wrong {
+  border-bottom-color: var(--color-danger);
+  background: var(--color-danger-soft);
+  color: #b91c1c;
+}
+
+[data-theme="dark"] .sl-blank.is-correct {
+  color: #86efac;
+}
+
+[data-theme="dark"] .sl-blank.is-wrong {
+  color: #fca5a5;
+}
+
+.sl-blank-ok {
+  color: var(--color-success);
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.sl-blank-ans {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--color-success);
+  background: var(--color-success-soft);
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.sl-wordbank-wrap {
+  margin-top: 18px;
+}
+
+.sl-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.sl-side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.sl-sentences-list,
+.sl-lessons-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sl-sentence-card {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.sl-sentence-card.is-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-bg);
+}
+
+.sl-sentence-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sl-replay-btn {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.sl-sentence-en {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.sl-keyword-mark {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-hover);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-weight: 800;
+}
+
+[data-theme="dark"] .sl-keyword-mark {
+  background: rgba(217, 119, 6, 0.25);
+  color: #fcd34d;
+}
+
+.sl-lesson-item {
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.sl-lesson-item:hover {
+  border-color: var(--color-primary);
+}
+
+.sl-lesson-item.is-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-bg);
+}
+
+.sl-lesson-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--color-ink);
+}
+
+.sl-lesson-meta {
+  margin-top: 4px;
+}
+
+/* Student Listening Responsive Breakpoints */
+@media (max-width: 1024px) {
+  .sl-workspace {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .sl-passage-box {
+    font-size: 14.5px;
+    padding: 14px;
+  }
+
+  .sl-blank {
+    width: 108px;
+  }
+}
+
+@media (max-width: 480px) {
+  .sl-action-row .btn {
+    width: 100%;
+  }
+}
