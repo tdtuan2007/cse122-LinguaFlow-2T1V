@@ -14,6 +14,12 @@ const ROLE_LABELS = {
   admin: "Quản trị viên",
 };
 
+const ROLE_BADGE_CLASS = {
+  student: "badge-amber",
+  teacher: "badge-info",
+  admin: "badge-amber",
+};
+
 const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
 
 const sessionUser = requireRole(["student", "teacher", "admin"]);
@@ -28,11 +34,50 @@ if (sessionUser) {
   });
 
   const root = document.getElementById("profile-root");
+  let cachedRoleStats = null;
+
+  async function computeRoleStats(user) {
+    if (user.role === "teacher") {
+      const [users, vocabSets, listeningLessons, quizzes] = await Promise.all([
+        api.getAll("users"),
+        api.getAll("vocabSets"),
+        api.getAll("listeningLessons"),
+        api.getAll("quizzes"),
+      ]);
+      const studentCount = users.filter((u) => u.role === "student").length;
+      const materialCount =
+        vocabSets.filter((v) => v.status !== "archived").length +
+        listeningLessons.filter((l) => l.status !== "archived").length +
+        quizzes.filter((q) => q.status !== "archived").length;
+      return {
+        first: { value: `${studentCount} SV`, label: "Lớp phụ trách" },
+        second: { value: `${materialCount} bộ`, label: "Học liệu đã tạo" },
+      };
+    }
+
+    if (user.role === "admin") {
+      const [users, topics] = await Promise.all([
+        api.getAll("users"),
+        api.getAll("topics"),
+      ]);
+      const activeTopics = topics.filter((t) => t.status !== "archived").length;
+      return {
+        first: { value: `${users.length} TK`, label: "Tổng người dùng" },
+        second: { value: `${activeTopics} chủ đề`, label: "Đang hoạt động" },
+      };
+    }
+
+    return {
+      first: { value: `${user.learnedCount ?? 0}`, label: "Từ đã học" },
+      second: { value: `${user.streak ?? 0} ngày`, label: "Chuỗi Streak" },
+    };
+  }
 
   async function loadProfile() {
     renderLoading(root);
     try {
       const freshUser = (await api.getById("users", sessionUser.id)) || sessionUser;
+      cachedRoleStats = await computeRoleStats(freshUser);
       renderProfileView(freshUser);
     } catch {
       renderError(root, loadProfile);
@@ -41,6 +86,11 @@ if (sessionUser) {
 
   function renderProfileView(user) {
     const roleLabel = ROLE_LABELS[user.role] || "Người dùng";
+    const roleBadgeClass = ROLE_BADGE_CLASS[user.role] || "badge-amber";
+    const stats = cachedRoleStats || {
+      first: { value: `${user.learnedCount ?? 0}`, label: "Từ đã học" },
+      second: { value: `${user.streak ?? 0} ngày`, label: "Chuỗi Streak" },
+    };
     const statusBadge =
       user.status === "disabled"
         ? `<span class="badge badge-danger">Tài khoản bị khóa</span>`
@@ -54,7 +104,7 @@ if (sessionUser) {
           </div>
           <div>
             <div class="flex items-center gap-2" style="flex-wrap:wrap;margin-bottom:6px;">
-              <span class="badge badge-amber">${roleLabel}</span>
+              <span class="badge ${roleBadgeClass}">${roleLabel}</span>
               <span class="badge badge-teal">Cấp độ ${user.level || "B1"}</span>
               ${statusBadge}
             </div>
@@ -62,14 +112,14 @@ if (sessionUser) {
             <p>${user.email} · Tham gia từ ${formatDate(user.createdAt)}</p>
           </div>
         </div>
-        <div class="flex gap-3" style="flex-wrap:wrap;">
-          <div style="background:rgba(255,255,255,0.12);border:1px solid rgba(94,234,212,0.35);border-radius:14px;padding:12px 16px;text-align:center;min-width:110px;">
-            <div style="font-size:22px;font-weight:800;color:#5eead4;">${user.learnedCount ?? 0}</div>
-            <div style="font-size:11.5px;color:#ccfbf1;">Từ đã học</div>
+        <div class="flex gap-3" style="flex-wrap:nowrap;flex-shrink:0;">
+          <div style="background:rgba(255,255,255,0.12);border:1px solid rgba(94,234,212,0.35);border-radius:14px;padding:12px 16px;text-align:center;min-width:118px;">
+            <div style="font-size:22px;font-weight:800;color:#5eead4;white-space:nowrap;">${stats.first.value}</div>
+            <div style="font-size:11.5px;color:#ccfbf1;white-space:nowrap;">${stats.first.label}</div>
           </div>
-          <div style="background:rgba(255,255,255,0.12);border:1px solid rgba(251,191,36,0.45);border-radius:14px;padding:12px 16px;text-align:center;min-width:110px;">
-            <div style="font-size:22px;font-weight:800;color:#fbbf24;">${user.streak ?? 0} ngày</div>
-            <div style="font-size:11.5px;color:#fef3c7;">Chuỗi Streak</div>
+          <div style="background:rgba(255,255,255,0.12);border:1px solid rgba(251,191,36,0.45);border-radius:14px;padding:12px 16px;text-align:center;min-width:118px;">
+            <div style="font-size:22px;font-weight:800;color:#fbbf24;white-space:nowrap;">${stats.second.value}</div>
+            <div style="font-size:11.5px;color:#fef3c7;white-space:nowrap;">${stats.second.label}</div>
           </div>
         </div>
       </section>
