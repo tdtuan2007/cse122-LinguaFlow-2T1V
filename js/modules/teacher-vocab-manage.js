@@ -11,6 +11,74 @@ import { renderAppShell } from "./layout.js";
 const sessionUser = requireRole(["teacher", "admin"]);
 
 if (sessionUser) {
+  const SETTINGS_KEY = "linguaflow_settings";
+  let activeUtterance = null;
+  let speakTimer = null;
+
+  function getDefaultAudioSpeed() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      const rate = Number(parsed?.audioSpeed);
+      if (Number.isFinite(rate) && rate >= 0.5 && rate <= 2.0) return rate;
+    } catch {
+      // Ignore malformed settings JSON
+    }
+    return 1.0;
+  }
+
+  function pickEnglishVoice() {
+    if (!("speechSynthesis" in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (voices.length === 0) return null;
+    return (
+      voices.find((v) => v.localService && /^en[-_]US$/i.test(v.lang)) ||
+      voices.find((v) => v.localService && /^en/i.test(v.lang)) ||
+      voices.find((v) => /^en[-_]US$/i.test(v.lang)) ||
+      voices.find((v) => /^en/i.test(v.lang)) ||
+      null
+    );
+  }
+
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.addEventListener?.("voiceschanged", pickEnglishVoice);
+  }
+
+  function speakEnglish(text) {
+    if (!("speechSynthesis" in window)) {
+      showToast(`Phát âm mẫu: ${text}`, "success");
+      return;
+    }
+    const displayRate = getDefaultAudioSpeed();
+    const engineRate =
+      displayRate <= 0.8
+        ? Math.max(0.45, Number((displayRate * 0.65).toFixed(2)))
+        : displayRate >= 1.2
+          ? Number((displayRate * 1.12).toFixed(2))
+          : displayRate;
+
+    if (speakTimer) {
+      clearTimeout(speakTimer);
+      speakTimer = null;
+    }
+    window.speechSynthesis.cancel();
+
+    const voice = pickEnglishVoice();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = voice?.lang || "en-US";
+    if (voice) utter.voice = voice;
+    utter.rate = engineRate;
+    activeUtterance = utter;
+
+    speakTimer = setTimeout(() => {
+      speakTimer = null;
+      window.speechSynthesis.speak(utter);
+    }, 40);
+
+    showToast(`Đang phát âm (${displayRate}x): "${text}"`, "success");
+  }
+
   const state = {
     topics: [],
     vocabSets: [],
@@ -578,15 +646,7 @@ if (sessionUser) {
     listEl.querySelectorAll("[data-speak-word]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const word = btn.getAttribute("data-speak-word");
-        if ("speechSynthesis" in window) {
-          window.speechSynthesis.cancel();
-          const utter = new SpeechSynthesisUtterance(word);
-          utter.lang = "en-US";
-          utter.rate = 0.95;
-          window.speechSynthesis.speak(utter);
-        } else {
-          showToast(`Phát âm mẫu: ${word}`, "success");
-        }
+        if (word) speakEnglish(word);
       });
     });
 

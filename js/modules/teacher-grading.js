@@ -19,6 +19,40 @@ const RUBRIC_CRITERIA = [
 const sessionUser = requireRole(["teacher", "admin"]);
 
 if (sessionUser) {
+  const SETTINGS_KEY = "linguaflow_settings";
+  let activeUtterance = null;
+  let speakTimer = null;
+
+  function getDefaultAudioSpeed() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      const rate = Number(parsed?.audioSpeed);
+      if (Number.isFinite(rate) && rate >= 0.5 && rate <= 2.0) return rate;
+    } catch {
+      // Ignore malformed settings JSON
+    }
+    return 1.0;
+  }
+
+  function pickEnglishVoice() {
+    if (!("speechSynthesis" in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (voices.length === 0) return null;
+    return (
+      voices.find((v) => v.localService && /^en[-_]US$/i.test(v.lang)) ||
+      voices.find((v) => v.localService && /^en/i.test(v.lang)) ||
+      voices.find((v) => /^en[-_]US$/i.test(v.lang)) ||
+      voices.find((v) => /^en/i.test(v.lang)) ||
+      null
+    );
+  }
+
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.addEventListener?.("voiceschanged", pickEnglishVoice);
+  }
+
   const params = new URLSearchParams(window.location.search);
   const initialSubmissionId = params.get("submissionId");
   const initialAssignmentId = params.get("assignmentId");
@@ -94,6 +128,11 @@ if (sessionUser) {
       clearInterval(state.audioTimer);
       state.audioTimer = null;
     }
+    if (speakTimer) {
+      clearTimeout(speakTimer);
+      speakTimer = null;
+    }
+    activeUtterance = null;
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -477,17 +516,42 @@ if (sessionUser) {
         }
         state.isPlayingAudio = true;
         state.audioProgress = 0;
+        const displayRate = getDefaultAudioSpeed();
+        const engineRate =
+          displayRate <= 0.8
+            ? Math.max(0.45, Number((displayRate * 0.65).toFixed(2)))
+            : displayRate >= 1.2
+              ? Number((displayRate * 1.12).toFixed(2))
+              : displayRate;
         playBtn.textContent = "⏸ Tạm dừng";
+        showToast(`Đang phát Audio bài nộp (${displayRate}x)...`, "success");
 
         if ("speechSynthesis" in window && sub.content) {
           window.speechSynthesis.cancel();
+          const voice = pickEnglishVoice();
           const u = new SpeechSynthesisUtterance(sub.content);
-          u.lang = "en-US";
-          window.speechSynthesis.speak(u);
+          u.lang = voice?.lang || "en-US";
+          if (voice) u.voice = voice;
+          u.rate = engineRate;
+          u.onend = () => {
+            if (activeUtterance === u) {
+              stopAudioSimulation();
+              const bar = document.getElementById("gr-audio-bar");
+              if (bar) bar.style.width = "100%";
+              if (playBtn) playBtn.textContent = "▶ Phát lại";
+            }
+          };
+          activeUtterance = u;
+          speakTimer = setTimeout(() => {
+            speakTimer = null;
+            if (state.isPlayingAudio && activeUtterance === u) {
+              window.speechSynthesis.speak(u);
+            }
+          }, 40);
         }
 
         state.audioTimer = setInterval(() => {
-          state.audioProgress += 5;
+          state.audioProgress += 5 * displayRate;
           const bar = document.getElementById("gr-audio-bar");
           const timeEl = document.getElementById("gr-audio-time");
           if (bar) bar.style.width = `${Math.min(100, state.audioProgress)}%`;
