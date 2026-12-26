@@ -11,6 +11,40 @@ import { renderAppShell } from "./layout.js";
 const sessionUser = requireRole(["teacher", "admin"]);
 
 if (sessionUser) {
+  const SETTINGS_KEY = "linguaflow_settings";
+  let activeUtterance = null;
+  let speakTimer = null;
+
+  function getDefaultAudioSpeed() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      const rate = Number(parsed?.audioSpeed);
+      if (Number.isFinite(rate) && rate >= 0.5 && rate <= 2.0) return rate;
+    } catch {
+      // Ignore malformed settings JSON
+    }
+    return 1.0;
+  }
+
+  function pickEnglishVoice() {
+    if (!("speechSynthesis" in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (voices.length === 0) return null;
+    return (
+      voices.find((v) => v.localService && /^en[-_]US$/i.test(v.lang)) ||
+      voices.find((v) => v.localService && /^en/i.test(v.lang)) ||
+      voices.find((v) => /^en[-_]US$/i.test(v.lang)) ||
+      voices.find((v) => /^en/i.test(v.lang)) ||
+      null
+    );
+  }
+
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.addEventListener?.("voiceschanged", pickEnglishVoice);
+  }
+
   const state = {
     activeTab: "listening", // "listening" | "quiz"
     topics: [],
@@ -30,7 +64,7 @@ if (sessionUser) {
     role: "teacher",
     activePage: "teacher-content-build",
     pageTitle: "Soạn Bài nghe & Đề Quiz",
-    pageSubtitle: "Biên soạn Transcript tự trích xuất chỗ trống [blank] & bộ câu hỏi trắc nghiệm có giải thích",
+    pageSubtitle: "Quản lý bài luyện nghe điền từ và bộ đề Quiz",
     searchPlaceholder: "Tìm bài nghe hoặc bộ Quiz...",
     showSearch: true,
     onSearch: (val) => {
@@ -119,16 +153,11 @@ if (sessionUser) {
       <section class="hero-banner">
         <div>
           <h1 class="text-h2" style="color:#ffffff;">
-            Soạn Bài luyện nghe &amp; Bộ câu hỏi Quiz
+            Soạn Bài luyện nghe &amp; Đề Quiz
           </h1>
           <p>
-            Biên soạn bài luyện nghe điền từ vào chỗ trống (đặt từ cần điền trong ngoặc vuông [từ khóa]) và bộ câu hỏi trắc nghiệm 4 đáp án kèm giải thích chi tiết.
+            Biên soạn bài nghe điền từ theo chủ đề và bộ câu hỏi trắc nghiệm kèm giải thích chi tiết cho sinh viên.
           </p>
-        </div>
-        <div class="flex gap-2" style="flex-wrap:wrap;">
-          <button type="button" class="btn btn-accent" id="btn-hero-new-item">
-            ${state.activeTab === "listening" ? "+ Tạo bài nghe mới" : "+ Tạo bộ Quiz mới"}
-          </button>
         </div>
       </section>
 
@@ -137,8 +166,8 @@ if (sessionUser) {
         <article class="kpi-card">
           <div>
             <div class="kpi-label">Bài luyện nghe</div>
-            <div class="kpi-value" style="color:var(--color-primary);">${activeLessons.length} bài</div>
-            <div class="kpi-meta">${totalBlanks} từ khóa điền chỗ trống (blanks)</div>
+            <div class="kpi-value" style="color:var(--color-primary);white-space:nowrap;">${activeLessons.length} bài</div>
+            <div class="kpi-meta">${totalBlanks} từ khóa điền chỗ trống</div>
           </div>
           <span class="kpi-icon" aria-hidden="true">🎧</span>
         </article>
@@ -146,7 +175,7 @@ if (sessionUser) {
         <article class="kpi-card">
           <div>
             <div class="kpi-label">Bộ đề Quiz</div>
-            <div class="kpi-value" style="color:var(--color-success);">${activeQuizzes.length} bộ</div>
+            <div class="kpi-value" style="color:var(--color-success);white-space:nowrap;">${activeQuizzes.length} bộ</div>
             <div class="kpi-meta">${totalQuestions} câu hỏi có giải thích chi tiết</div>
           </div>
           <span class="kpi-icon success" aria-hidden="true">✓</span>
@@ -155,7 +184,7 @@ if (sessionUser) {
         <article class="kpi-card">
           <div>
             <div class="kpi-label">Chủ đề khả dụng</div>
-            <div class="kpi-value" style="color:var(--color-info);">${state.topics.filter((t) => t.status !== "archived").length} chủ đề</div>
+            <div class="kpi-value" style="color:var(--color-info);white-space:nowrap;">${state.topics.filter((t) => t.status !== "archived").length} chủ đề</div>
             <div class="kpi-meta">Đồng bộ 100% với trang Sinh viên</div>
           </div>
           <span class="kpi-icon info" aria-hidden="true">📚</span>
@@ -164,7 +193,7 @@ if (sessionUser) {
         <article class="kpi-card" style="border-color:var(--color-accent);background:var(--color-accent-soft);">
           <div>
             <div class="kpi-label" style="color:var(--color-accent-hover);">Tab đang biên soạn</div>
-            <div class="kpi-value" style="color:var(--color-accent-hover);font-size:22px;">
+            <div class="kpi-value" style="color:var(--color-accent-hover);font-size:22px;white-space:nowrap;">
               ${state.activeTab === "listening" ? "Bài nghe" : "Đề Quiz"}
             </div>
             <div class="kpi-meta">Tạo mới · Chỉnh sửa · Lưu trữ</div>
@@ -183,7 +212,7 @@ if (sessionUser) {
             class="btn ${state.activeTab === "listening" ? "btn-primary" : "btn-secondary"} btn-sm"
             id="tab-btn-listening"
           >
-            Tab 1 — Bài nghe (${activeLessons.length})
+            Bài luyện nghe (${activeLessons.length})
           </button>
           <button
             type="button"
@@ -192,7 +221,7 @@ if (sessionUser) {
             class="btn ${state.activeTab === "quiz" ? "btn-primary" : "btn-secondary"} btn-sm"
             id="tab-btn-quiz"
           >
-            Tab 2 — Đề Quiz (${activeQuizzes.length})
+            Bộ đề Quiz (${activeQuizzes.length})
           </button>
         </div>
 
@@ -358,7 +387,7 @@ if (sessionUser) {
                 </div>
                 <div class="flex items-center justify-between gap-2" style="flex-wrap:wrap;">
                   <span style="font-size:12px;color:var(--color-text-muted);">
-                    ${escapeHtml(getTopicName(l.topicId))} · ${(l.blanks || []).length} blanks · ${l.durationSec || 90}s
+                    ${escapeHtml(getTopicName(l.topicId))} · ${l.durationSec || 90}s
                   </span>
                   ${statusBadge}
                 </div>
@@ -493,10 +522,10 @@ if (sessionUser) {
         <div class="form-group">
           <div class="flex items-center justify-between gap-2 mb-1">
             <label class="form-label" for="ls-transcript" style="margin:0;">
-              Transcript có đánh dấu chỗ trống <code>[blank]</code> <span style="color:var(--color-danger);">*</span>
+              Nội dung bài nghe (đặt từ cần điền trong ngoặc <code>[từ khóa]</code>) <span style="color:var(--color-danger);">*</span>
             </label>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-tts-preview" style="min-height:30px;padding:0 10px;font-size:12px;">
-              🔊 Đọc thử TTS
+              🔊 Nghe đọc mẫu
             </button>
           </div>
           <textarea class="form-textarea" id="ls-transcript" rows="4" required>${escapeHtml(editableTranscript)}</textarea>
@@ -522,8 +551,8 @@ if (sessionUser) {
           <div class="form-group" style="margin-bottom:0;">
             <label class="form-label" for="ls-status">Trạng thái phát hành</label>
             <select class="form-select" id="ls-status">
-              <option value="published" ${(lesson?.status || "published") === "published" ? "selected" : ""}>Xuất bản (Published)</option>
-              <option value="draft" ${lesson?.status === "draft" ? "selected" : ""}>Bản nháp (Draft)</option>
+              <option value="published" ${(lesson?.status || "published") === "published" ? "selected" : ""}>Xuất bản</option>
+              <option value="draft" ${lesson?.status === "draft" ? "selected" : ""}>Bản nháp</option>
             </select>
           </div>
 
@@ -566,12 +595,34 @@ if (sessionUser) {
       const { cleanTranscript } = parseTranscriptMarkup(transcriptInput.value);
       if (!cleanTranscript) return;
       if ("speechSynthesis" in window) {
+        const displayRate = getDefaultAudioSpeed();
+        const engineRate =
+          displayRate <= 0.8
+            ? Math.max(0.45, Number((displayRate * 0.65).toFixed(2)))
+            : displayRate >= 1.2
+              ? Number((displayRate * 1.12).toFixed(2))
+              : displayRate;
+
+        if (speakTimer) {
+          clearTimeout(speakTimer);
+          speakTimer = null;
+        }
         window.speechSynthesis.cancel();
+
+        const voice = pickEnglishVoice();
         const u = new SpeechSynthesisUtterance(cleanTranscript);
-        u.lang = "en-US";
-        u.rate = 0.95;
-        window.speechSynthesis.speak(u);
-        showToast("Đang đọc mẫu Transcript (TTS)...", "success");
+        u.lang = voice?.lang || "en-US";
+        if (voice) u.voice = voice;
+        u.rate = engineRate;
+        activeUtterance = u;
+
+        speakTimer = setTimeout(() => {
+          speakTimer = null;
+          window.speechSynthesis.speak(u);
+        }, 40);
+
+        const rateLabel = Number.isInteger(displayRate) ? displayRate.toFixed(1) : String(displayRate);
+        showToast(`Đang đọc mẫu bài nghe (${rateLabel}x)...`, "success");
       } else {
         showToast("Trình duyệt không hỗ trợ đọc mẫu TTS.", "error");
       }
@@ -857,8 +908,8 @@ if (sessionUser) {
           <div class="form-group">
             <label class="form-label" for="qz-status">Trạng thái phát hành</label>
             <select class="form-select" id="qz-status">
-              <option value="published" ${(quiz?.status || "published") === "published" ? "selected" : ""}>Xuất bản (Published)</option>
-              <option value="draft" ${quiz?.status === "draft" ? "selected" : ""}>Bản nháp (Draft)</option>
+              <option value="published" ${(quiz?.status || "published") === "published" ? "selected" : ""}>Xuất bản</option>
+              <option value="draft" ${quiz?.status === "draft" ? "selected" : ""}>Bản nháp</option>
             </select>
           </div>
         </div>

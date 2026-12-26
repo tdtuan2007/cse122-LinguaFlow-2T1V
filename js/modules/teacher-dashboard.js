@@ -171,13 +171,8 @@ if (sessionUser) {
             Tổng quan lớp học · GV ${escapeHtml(sessionUser.name)}
           </h1>
           <p>
-            Theo dõi ${totalStudents} sinh viên, điểm trung bình lớp ${classAvg}/10, lọc theo cấp độ CEFR và chấm ${pendingCount} bài đang chờ.
+            Theo dõi tiến độ học tập và kết quả của sinh viên.
           </p>
-        </div>
-        <div class="flex gap-2" style="flex-wrap:wrap;">
-          <a href="teacher-grading.html" class="btn btn-accent">
-            Chấm ${pendingCount} bài chờ →
-          </a>
         </div>
       </section>
 
@@ -186,7 +181,7 @@ if (sessionUser) {
         <article class="kpi-card">
           <div>
             <div class="kpi-label">Tổng sinh viên</div>
-            <div class="kpi-value" style="color:var(--color-primary);">${totalStudents} SV</div>
+            <div class="kpi-value" style="color:var(--color-primary);white-space:nowrap;">${totalStudents} SV</div>
             <div class="kpi-meta">${activeStudents} hoạt động · ${disabledStudents} tạm khóa</div>
           </div>
           <span class="kpi-icon" aria-hidden="true">
@@ -194,10 +189,10 @@ if (sessionUser) {
           </span>
         </article>
 
-        <article class="kpi-card" style="border-color:var(--color-accent);background:var(--color-accent-soft);">
+        <article class="kpi-card">
           <div>
-            <div class="kpi-label" style="color:var(--color-accent-hover);">Bài nộp chờ chấm</div>
-            <div class="kpi-value" style="color:var(--color-accent-hover);">${pendingCount} bài</div>
+            <div class="kpi-label">Bài nộp chờ chấm</div>
+            <div class="kpi-value" style="color:var(--color-accent-hover);white-space:nowrap;">${pendingCount} bài</div>
             <div class="kpi-meta">${pendingSpeaking} Speaking · ${pendingWriting} Writing</div>
           </div>
           <span class="kpi-icon amber" aria-hidden="true">
@@ -208,7 +203,7 @@ if (sessionUser) {
         <article class="kpi-card">
           <div>
             <div class="kpi-label">Điểm trung bình lớp</div>
-            <div class="kpi-value" style="color:var(--color-success);">${classAvg} / 10</div>
+            <div class="kpi-value" style="color:var(--color-success);white-space:nowrap;">${classAvg} / 10</div>
             <div class="kpi-meta">${state.quizResults.length} lượt Quiz · ${state.gradedSubmissions.length} bài đã chấm</div>
           </div>
           <span class="kpi-icon success" aria-hidden="true">
@@ -219,7 +214,7 @@ if (sessionUser) {
         <article class="kpi-card">
           <div>
             <div class="kpi-label">Học liệu đã xuất bản</div>
-            <div class="kpi-value" style="color:var(--color-info);">${totalMaterials} bộ</div>
+            <div class="kpi-value" style="color:var(--color-info);white-space:nowrap;">${totalMaterials} bộ</div>
             <div class="kpi-meta">${state.materialCounts.vocabSets} từ vựng · ${state.materialCounts.listeningLessons} nghe · ${state.materialCounts.quizzes} Quiz</div>
           </div>
           <span class="kpi-icon info" aria-hidden="true">
@@ -228,14 +223,14 @@ if (sessionUser) {
         </article>
       </section>
 
-      <!-- Main Bento Grid: Left Student Table + Right Pending Queue & Support Insights -->
-      <div class="bento-grid-main">
-        <!-- Left: Student List & Filters -->
+      <!-- Main Layout: Full-Width Student Table + 2-Column Bottom Row -->
+      <div style="display:flex;flex-direction:column;gap:18px;">
+        <!-- Student List & Filters (Full Width — no cut-off columns) -->
         <section class="card">
           <div class="card-header" style="flex-wrap:wrap;">
             <div>
               <h2 class="card-title">Danh sách Sinh viên &amp; Bộ lọc trình độ</h2>
-              <p class="text-caption">Tìm kiếm, lọc theo cấp độ CEFR, trạng thái tài khoản và theo dõi Streak học tập</p>
+              <p class="text-caption">Lọc theo cấp độ CEFR, trạng thái tài khoản và theo dõi chuỗi học tập</p>
             </div>
             <button
               type="button"
@@ -256,14 +251,6 @@ if (sessionUser) {
             </div>
 
             <div class="flex gap-2" style="flex-wrap:wrap;align-items:center;">
-              <input
-                type="search"
-                id="td-inline-search"
-                class="form-control"
-                placeholder="Lọc tên hoặc email..."
-                aria-label="Lọc tên hoặc email sinh viên"
-                style="min-height:36px;padding:6px 12px;width:190px;font-size:13px;"
-              />
               <select
                 id="td-status-select"
                 class="form-select"
@@ -291,8 +278,8 @@ if (sessionUser) {
           <div id="student-table-container"></div>
         </section>
 
-        <!-- Right Column: Pending Submissions + P3 Support Insights -->
-        <div style="display:flex;flex-direction:column;gap:18px;min-width:0;">
+        <!-- Bottom 2-Column Grid: Pending Submissions + Support Insights -->
+        <div class="bento-grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));align-items:start;">
           <section class="card">
             <div class="card-header">
               <div>
@@ -312,9 +299,6 @@ if (sessionUser) {
               Gợi ý phát hiện SV cần hỗ trợ
             </h2>
             <div id="support-insights-body" style="font-size:13px;line-height:1.65;color:#ccfbf1;"></div>
-            <div style="margin-top:12px;font-size:12px;font-weight:700;color:#5eead4;">
-              Giải quyết vấn đề P3 của đề tài ✓
-            </div>
           </section>
         </div>
       </div>
