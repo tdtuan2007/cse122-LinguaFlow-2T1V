@@ -119,7 +119,7 @@ if (sessionUser) {
             Quản lý Bộ từ vựng &amp; Thẻ Flashcard
           </h1>
           <p>
-            Xây dựng học liệu từ vựng chuẩn CEFR (A1–C2), đồng bộ tự động số thẻ (cardCount) và lưu trữ an toàn không xóa cứng.
+            Xây dựng và quản lý các bộ từ vựng chuẩn CEFR (A1–C2) kèm phiên âm IPA, nghĩa và ví dụ minh họa cho sinh viên ôn tập mỗi ngày.
           </p>
         </div>
         <div class="flex gap-2" style="flex-wrap:wrap;">
@@ -160,7 +160,7 @@ if (sessionUser) {
           <div>
             <div class="kpi-label">Chủ đề đào tạo</div>
             <div class="kpi-value" style="color:var(--color-info);">${activeTopics.length} chủ đề</div>
-            <div class="kpi-meta">Đồng bộ từ bảng topics (db.json)</div>
+            <div class="kpi-meta">Phân nhóm theo chủ đề giảng dạy</div>
           </div>
           <span class="kpi-icon info" aria-hidden="true">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
@@ -345,7 +345,7 @@ if (sessionUser) {
                 <div class="flex items-center justify-between gap-2" style="flex-wrap:wrap;margin-bottom:10px;">
                   <span style="font-size:12.5px;color:var(--color-text-muted);">
                     Chủ đề: <strong>${escapeHtml(getTopicName(set.topicId))}</strong> ·
-                    <strong>${actualCount}</strong> thẻ (cardCount: ${set.cardCount ?? actualCount})
+                    <strong>${actualCount}</strong> thẻ từ vựng
                   </span>
                   ${statusBadge}
                 </div>
@@ -447,7 +447,7 @@ if (sessionUser) {
             <span class="badge badge-teal">${escapeHtml(selectedSet.level)}</span>
             <span class="badge badge-info">${activeCount} thẻ hoạt động</span>
           </div>
-          <p class="text-caption">Chủ đề: ${escapeHtml(getTopicName(selectedSet.topicId))} · Nghe phát âm mẫu &amp; quản lý thẻ C/R/U/A</p>
+          <p class="text-caption">Chủ đề: ${escapeHtml(getTopicName(selectedSet.topicId))} · Nghe phát âm mẫu &amp; quản lý thẻ từ vựng</p>
         </div>
         <button type="button" class="btn btn-primary btn-sm" id="btn-add-card-inline">+ Thêm thẻ</button>
       </div>
@@ -563,7 +563,7 @@ if (sessionUser) {
                            Khôi phục thẻ
                          </button>`
                       : `<button type="button" class="btn btn-danger-soft btn-sm" data-archive-card="${card.id}" style="min-height:32px;padding:0 10px;font-size:12px;">
-                           Lưu trữ thẻ
+                           Xóa thẻ
                          </button>`
                   }
                 </div>
@@ -734,15 +734,23 @@ if (sessionUser) {
       .map((s) => `<option value="${s.id}">${escapeHtml(s.title)} (${escapeHtml(s.level)})</option>`)
       .join("");
 
+    const ipaInput = document.getElementById("card-ipa");
+    const ipaHint = document.getElementById("card-ipa-hint");
+
     if (cardObj) {
       document.getElementById("modal-card-title").textContent = "Chỉnh sửa thẻ Flashcard";
       document.getElementById("card-id").value = cardObj.id;
       setSelect.value = String(cardObj.setId);
       document.getElementById("card-word").value = cardObj.word || "";
-      document.getElementById("card-ipa").value = cardObj.ipa || "";
+      ipaInput.value = cardObj.ipa || "";
+      ipaInput.dataset.autoFilled = "false";
       document.getElementById("card-pos").value = cardObj.partOfSpeech || "noun";
       document.getElementById("card-meaning").value = cardObj.meaning || "";
       document.getElementById("card-example").value = cardObj.example || "";
+      if (ipaHint) {
+        ipaHint.textContent = "Nhấn ✨ Tự phiên âm nếu bạn muốn tra lại phiên âm chuẩn.";
+        ipaHint.style.color = "var(--color-text-muted)";
+      }
     } else {
       document.getElementById("modal-card-title").textContent = "Thêm thẻ Flashcard mới";
       formCard.reset();
@@ -751,11 +759,223 @@ if (sessionUser) {
         setSelect.value = String(state.selectedSetId);
       }
       document.getElementById("card-pos").value = "noun";
+      ipaInput.dataset.autoFilled = "true";
+      if (ipaHint) {
+        ipaHint.textContent = "Tự động tra phiên âm IPA khi bạn nhập từ tiếng Anh.";
+        ipaHint.style.color = "var(--color-text-muted)";
+      }
     }
 
     openModal("modal-flashcard");
     document.getElementById("card-word")?.focus();
   }
+
+  // ==================== AUTO IPA PHONETIC LOOKUP ====================
+  const COMMON_IPA_MAP = {
+    collaborate: "/kəˈlæb.ə.reɪt/",
+    deadline: "/ˈded.laɪn/",
+    sibling: "/ˈsɪb.lɪŋ/",
+    family: "/ˈfæm.ə.li/",
+    passport: "/ˈpɑːs.pɔːt/",
+    airport: "/ˈeə.pɔːt/",
+    interview: "/ˈɪn.tə.vjuː/",
+    schedule: "/ˈʃedʒ.uːl/",
+    presentation: "/ˌprez.ənˈteɪ.ʃən/",
+    communication: "/kəˌmjuː.nɪˈkeɪ.ʃən/",
+    environment: "/ɪnˈvaɪ.rən.mənt/",
+    technology: "/tekˈnɒl.ə.dʒi/",
+    health: "/helθ/",
+    education: "/ˌedʒ.ʊˈkeɪ.ʃən/",
+    university: "/ˌjuː.nɪˈvɜː.sə.ti/",
+    vocabulary: "/vəˈkæb.jə.lər.i/",
+    pronunciation: "/prəˌnʌn.siˈeɪ.ʃən/",
+    grammar: "/ˈɡræm.ər/",
+    listening: "/ˈlɪs.ən.ɪŋ/",
+    speaking: "/ˈspiː.kɪŋ/",
+    reading: "/ˈriː.dɪŋ/",
+    writing: "/ˈraɪ.tɪŋ/",
+  };
+
+  function generateOfflineIpa(word) {
+    const clean = word.toLowerCase().replace(/[^a-z'-]/g, "");
+    if (!clean) return "";
+    if (COMMON_IPA_MAP[clean]) return COMMON_IPA_MAP[clean].replace(/^\/|\/$/g, "");
+
+    let s = clean
+      .replace(/tion$/g, "ʃən")
+      .replace(/sion$/g, "ʒən")
+      .replace(/ious$/g, "iəs")
+      .replace(/ous$/g, "əs")
+      .replace(/ment$/g, "mənt")
+      .replace(/ness$/g, "nəs")
+      .replace(/able$/g, "əbl")
+      .replace(/ible$/g, "əbl")
+      .replace(/ing$/g, "ɪŋ")
+      .replace(/igh/g, "aɪ")
+      .replace(/ough/g, "oʊ")
+      .replace(/tch/g, "tʃ")
+      .replace(/ch/g, "tʃ")
+      .replace(/sh/g, "ʃ")
+      .replace(/th/g, "θ")
+      .replace(/ph/g, "f")
+      .replace(/ng/g, "ŋ")
+      .replace(/qu/g, "kw")
+      .replace(/ck/g, "k")
+      .replace(/ee|ea/g, "iː")
+      .replace(/oo/g, "uː")
+      .replace(/ai|ay/g, "eɪ")
+      .replace(/oi|oy/g, "ɔɪ")
+      .replace(/ou|ow/g, "aʊ")
+      .replace(/au|aw/g, "ɔː")
+      .replace(/ar/g, "ɑːr")
+      .replace(/or/g, "ɔːr")
+      .replace(/er|ir|ur/g, "ɜːr")
+      .replace(/c(?=[eiy])/g, "s")
+      .replace(/c/g, "k")
+      .replace(/x/g, "ks")
+      .replace(/j/g, "dʒ")
+      .replace(/y$/g, "i")
+      .replace(/e$/g, "");
+    return s || clean;
+  }
+
+  async function fetchSingleWordIpa(token) {
+    const clean = token.toLowerCase().replace(/[^a-z'-]/g, "");
+    if (!clean) return null;
+    if (COMMON_IPA_MAP[clean]) {
+      return { ipa: COMMON_IPA_MAP[clean].replace(/^\/|\/$/g, ""), pos: null, source: "dict" };
+    }
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 3500);
+      const res = await fetch(
+        `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(clean)}`,
+        { signal: controller.signal }
+      );
+      clearTimeout(timeoutId);
+      if (!res.ok) return null;
+      const data = await res.json();
+      const entry = Array.isArray(data) ? data[0] : null;
+      if (!entry) return null;
+
+      let rawIpa = entry.phonetic || "";
+      if (!rawIpa && Array.isArray(entry.phonetics)) {
+        const found = entry.phonetics.find((p) => p && typeof p.text === "string" && p.text.trim());
+        if (found) rawIpa = found.text.trim();
+      }
+      const pos = entry.meanings?.[0]?.partOfSpeech || null;
+      if (rawIpa) {
+        return { ipa: rawIpa.replace(/^\/|\/$/g, "").trim(), pos, source: "api" };
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  let ipaLookupTimer = null;
+  let ipaLookupSeq = 0;
+
+  async function triggerAutoIpa(force = false) {
+    const wordEl = document.getElementById("card-word");
+    const ipaEl = document.getElementById("card-ipa");
+    const posEl = document.getElementById("card-pos");
+    const hintEl = document.getElementById("card-ipa-hint");
+    const btnAuto = document.getElementById("btn-auto-ipa");
+    if (!wordEl || !ipaEl) return;
+
+    const rawWord = wordEl.value.trim();
+    if (!rawWord) {
+      if (force) showToast("Vui lòng nhập từ tiếng Anh trước khi tự phiên âm.", "error");
+      return;
+    }
+
+    if (!force && ipaEl.value.trim() && ipaEl.dataset.autoFilled !== "true") {
+      return;
+    }
+
+    const seq = ++ipaLookupSeq;
+    if (hintEl) {
+      hintEl.textContent = "Đang tra phiên âm IPA...";
+      hintEl.style.color = "var(--color-info)";
+    }
+    if (btnAuto) btnAuto.disabled = true;
+
+    const tokens = rawWord.split(/\s+/).filter(Boolean).slice(0, 6);
+    const parts = [];
+    let detectedPos = null;
+    let usedApi = false;
+
+    for (const tk of tokens) {
+      const result = await fetchSingleWordIpa(tk);
+      if (seq !== ipaLookupSeq) return; // outdated request
+      if (result && result.ipa) {
+        parts.push(result.ipa);
+        if (!detectedPos && result.pos) detectedPos = result.pos;
+        if (result.source === "api" || result.source === "dict") usedApi = true;
+      } else {
+        const fallback = generateOfflineIpa(tk);
+        if (fallback) parts.push(fallback);
+      }
+    }
+
+    if (btnAuto) btnAuto.disabled = false;
+    if (seq !== ipaLookupSeq) return;
+
+    if (parts.length > 0) {
+      ipaEl.value = `/${parts.join(" ")}/`;
+      ipaEl.dataset.autoFilled = "true";
+      ipaEl.classList.remove("is-invalid");
+      document.getElementById("err-card-ipa")?.classList.add("hidden");
+
+      if (posEl && !document.getElementById("card-id").value) {
+        if (tokens.length > 1) {
+          posEl.value = "phrase";
+        } else if (detectedPos && ["noun", "verb", "adjective", "adverb"].includes(detectedPos)) {
+          posEl.value = detectedPos;
+        }
+      }
+
+      if (hintEl) {
+        hintEl.textContent = usedApi
+          ? "✓ Đã điền phiên âm IPA chuẩn từ điển (bạn có thể chỉnh sửa thêm nếu muốn)."
+          : "✓ Đã gợi ý phiên âm gần đúng (có thể chỉnh nhanh bằng các ký tự bên dưới).";
+        hintEl.style.color = "var(--color-success)";
+      }
+    }
+  }
+
+  document.getElementById("card-word")?.addEventListener("input", () => {
+    clearTimeout(ipaLookupTimer);
+    ipaLookupTimer = setTimeout(() => triggerAutoIpa(false), 650);
+  });
+
+  document.getElementById("card-word")?.addEventListener("blur", () => {
+    clearTimeout(ipaLookupTimer);
+    triggerAutoIpa(false);
+  });
+
+  document.getElementById("card-ipa")?.addEventListener("input", (e) => {
+    e.currentTarget.dataset.autoFilled = e.currentTarget.value.trim() ? "false" : "true";
+  });
+
+  document.getElementById("btn-auto-ipa")?.addEventListener("click", () => {
+    triggerAutoIpa(true);
+  });
+
+  document.querySelectorAll("#ipa-symbol-bar [data-ipa-char]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const ipaEl = document.getElementById("card-ipa");
+      const ch = btn.getAttribute("data-ipa-char") || "";
+      if (!ipaEl || !ch) return;
+      const start = ipaEl.selectionStart ?? ipaEl.value.length;
+      const end = ipaEl.selectionEnd ?? ipaEl.value.length;
+      ipaEl.value = ipaEl.value.slice(0, start) + ch + ipaEl.value.slice(end);
+      ipaEl.dataset.autoFilled = "false";
+      ipaEl.focus();
+      ipaEl.setSelectionRange(start + ch.length, start + ch.length);
+    });
+  });
 
   async function syncSetCardCount(setId) {
     const newCount = getActiveCardCount(setId);
@@ -838,7 +1058,7 @@ if (sessionUser) {
         state.flashcards.push(created);
         state.selectedSetId = setId;
         await syncSetCardCount(setId);
-        showToast("Đã thêm thẻ Flashcard & đồng bộ cardCount!", "success");
+        showToast("Đã thêm thẻ từ vựng mới!", "success");
       }
       closeModal("modal-flashcard");
       renderPage();
@@ -851,16 +1071,22 @@ if (sessionUser) {
   });
 
   async function handleArchiveCard(id) {
+    const card = state.flashcards.find((c) => String(c.id) === String(id));
+    const label = card ? `"${card.word}"` : "này";
+    const ok = window.confirm(
+      `Bạn có chắc muốn xóa thẻ từ vựng ${label} khỏi danh sách?\n(Thẻ sẽ được chuyển vào mục lưu trữ và vẫn có thể khôi phục lại khi cần.)`
+    );
+    if (!ok) return;
+
     try {
-      const card = state.flashcards.find((c) => String(c.id) === String(id));
       const updated = await api.archive("flashcards", id);
       const idx = state.flashcards.findIndex((c) => String(c.id) === String(id));
       if (idx !== -1 && updated) state.flashcards[idx] = updated;
       if (card) await syncSetCardCount(card.setId);
-      showToast("Đã lưu trữ thẻ Flashcard & cập nhật cardCount.", "success");
+      showToast("Đã xóa thẻ từ vựng (có thể khôi phục trong mục lưu trữ).", "success");
       renderPage();
     } catch {
-      showToast("Không thể lưu trữ thẻ Flashcard.", "error");
+      showToast("Không thể xóa thẻ từ vựng.", "error");
     }
   }
 
@@ -871,10 +1097,10 @@ if (sessionUser) {
       const idx = state.flashcards.findIndex((c) => String(c.id) === String(id));
       if (idx !== -1 && updated) state.flashcards[idx] = updated;
       if (card) await syncSetCardCount(card.setId);
-      showToast("Đã khôi phục thẻ Flashcard & cập nhật cardCount.", "success");
+      showToast("Đã khôi phục thẻ từ vựng!", "success");
       renderPage();
     } catch {
-      showToast("Không thể khôi phục thẻ Flashcard.", "error");
+      showToast("Không thể khôi phục thẻ từ vựng.", "error");
     }
   }
 

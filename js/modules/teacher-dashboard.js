@@ -297,7 +297,7 @@ if (sessionUser) {
             <div class="card-header">
               <div>
                 <h2 class="card-title">Bài nộp chờ chấm</h2>
-                <p class="text-caption">Dữ liệu đồng bộ từ Mock API</p>
+                <p class="text-caption">Cập nhật theo tiến độ học tập của lớp</p>
               </div>
               <span class="badge badge-amber">${pendingCount} chờ</span>
             </div>

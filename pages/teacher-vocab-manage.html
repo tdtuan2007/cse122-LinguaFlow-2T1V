@@ -110,10 +110,38 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="card-ipa">
-              Phiên âm IPA <span style="color:var(--color-danger);">*</span>
-            </label>
-            <input class="form-control" id="card-ipa" type="text" placeholder="VD: /kəˈlæb.ə.reɪt/" required />
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <label class="form-label" for="card-ipa" style="margin:0;">
+                Phiên âm IPA <span style="color:var(--color-danger);">*</span>
+              </label>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                id="btn-auto-ipa"
+                style="min-height:26px;padding:0 10px;font-size:11.5px;"
+                title="Tự động tra phiên âm IPA chuẩn từ từ tiếng Anh"
+              >
+                ✨ Tự phiên âm
+              </button>
+            </div>
+            <input class="form-control" id="card-ipa" type="text" placeholder="Tự động điền khi nhập từ (VD: /kəˈlæb.ə.reɪt/)" required />
+            <div id="card-ipa-hint" style="font-size:11.5px;color:var(--color-text-muted);margin-top:4px;">
+              Tự động tra phiên âm IPA khi bạn nhập từ tiếng Anh.
+            </div>
+            <div class="flex gap-1" id="ipa-symbol-bar" style="flex-wrap:wrap;margin-top:6px;" aria-label="Chèn nhanh ký tự phiên âm IPA">
+              <button type="button" class="chip" data-ipa-char="ˈ" style="min-height:24px;padding:0 7px;font-size:12px;">ˈ</button>
+              <button type="button" class="chip" data-ipa-char="ə" style="min-height:24px;padding:0 7px;font-size:12px;">ə</button>
+              <button type="button" class="chip" data-ipa-char="ɪ" style="min-height:24px;padding:0 7px;font-size:12px;">ɪ</button>
+              <button type="button" class="chip" data-ipa-char="æ" style="min-height:24px;padding:0 7px;font-size:12px;">æ</button>
+              <button type="button" class="chip" data-ipa-char="ɑː" style="min-height:24px;padding:0 7px;font-size:12px;">ɑː</button>
+              <button type="button" class="chip" data-ipa-char="ɔː" style="min-height:24px;padding:0 7px;font-size:12px;">ɔː</button>
+              <button type="button" class="chip" data-ipa-char="ʊ" style="min-height:24px;padding:0 7px;font-size:12px;">ʊ</button>
+              <button type="button" class="chip" data-ipa-char="ʌ" style="min-height:24px;padding:0 7px;font-size:12px;">ʌ</button>
+              <button type="button" class="chip" data-ipa-char="θ" style="min-height:24px;padding:0 7px;font-size:12px;">θ</button>
+              <button type="button" class="chip" data-ipa-char="ð" style="min-height:24px;padding:0 7px;font-size:12px;">ð</button>
+              <button type="button" class="chip" data-ipa-char="ʃ" style="min-height:24px;padding:0 7px;font-size:12px;">ʃ</button>
+              <button type="button" class="chip" data-ipa-char="ŋ" style="min-height:24px;padding:0 7px;font-size:12px;">ŋ</button>
+            </div>
             <div class="form-error hidden" id="err-card-ipa"></div>
           </div>
         </div>
