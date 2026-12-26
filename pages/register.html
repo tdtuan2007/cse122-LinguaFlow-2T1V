@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đăng ký tài khoản — LinguaFlow</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+</head>
+<body>
+  <div class="auth-shell">
+    <!-- Left Auth Hero -->
+    <aside class="auth-hero" aria-label="Giới thiệu lợi ích LinguaFlow">
+      <div>
+        <a class="auth-brand-link" href="../index.html">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+            </svg>
+          </span>
+          <span>LinguaFlow</span>
+        </a>
+
+        <div class="auth-hero-body">
+          <span class="badge badge-amber" style="margin-bottom:14px;">MIỄN PHÍ CHO SINH VIÊN &amp; GIẢNG VIÊN</span>
+          <h1 class="auth-hero-title">Bắt đầu hành trình làm chủ Tiếng Anh chuẩn CEFR</h1>
+          <p class="auth-hero-desc">
+            Chọn vai trò và cấp độ đầu vào phù hợp để hệ thống tự động gợi ý bộ Flashcard IPA, bài nghe điền từ có Transcript và bộ Quiz sát mục tiêu.
+          </p>
+
+          <ul class="auth-benefit-list">
+            <li>
+              <span class="auth-check" aria-hidden="true">✓</span>
+              <span><strong>Flashcard 2 mặt 3D + IPA:</strong> lật thẻ trực quan, nghe phát âm chuẩn và đánh dấu từ cần ôn.</span>
+            </li>
+            <li>
+              <span class="auth-check" aria-hidden="true">✓</span>
+              <span><strong>Luyện nghe + Transcript 2 chiều:</strong> điền từ vào chỗ trống, đối chiếu từng câu tức thì.</span>
+            </li>
+            <li>
+              <span class="auth-check" aria-hidden="true">✓</span>
+              <span><strong>Quiz chấm ngay &amp; giải thích sai:</strong> hiểu rõ ngữ pháp ngay sau mỗi lựa chọn.</span>
+            </li>
+            <li>
+              <span class="auth-check" aria-hidden="true">✓</span>
+              <span><strong>Chuỗi Streak &amp; Chấm bài 1-1:</strong> nộp bài nói/viết và nhận phản hồi từ Giảng viên.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="auth-hero-footer">
+        <span>CSE122-67ANM01 · BTL-07 · Nhóm 2T1V</span>
+        <span>A1 → C1 CEFR Roadmap</span>
+      </div>
+    </aside>
+
+    <!-- Right Auth Form Panel -->
+    <main class="auth-form-panel">
+      <div class="auth-card auth-card-register">
+        <div class="auth-topbar">
+          <a class="btn btn-ghost btn-sm" href="../index.html">← Quay về trang chủ</a>
+          <button
+            type="button"
+            class="icon-btn"
+            id="register-theme-toggle"
+            title="Đổi giao diện Sáng / Tối"
+            aria-label="Đổi giao diện Sáng / Tối"
+          ></button>
+        </div>
+
+        <div class="auth-card-head">
+          <h2 class="text-h2">Đăng ký tài khoản LinguaFlow</h2>
+          <p class="text-body text-muted mt-2">
+            Điền thông tin bên dưới để bắt đầu học tập hoặc quản lý lớp học ngay.
+          </p>
+        </div>
+
+        <form id="register-form" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="reg-name">Họ và tên *</label>
+            <input
+              type="text"
+              id="reg-name"
+              name="name"
+              class="form-control"
+              placeholder="Ví dụ: Nguyễn Hoàng Tùng"
+              autocomplete="name"
+              required
+            />
+            <div class="form-error" id="err-name" role="alert"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="reg-email">Email *</label>
+            <input
+              type="email"
+              id="reg-email"
+              name="email"
+              class="form-control"
+              placeholder="ten.ban@linguaflow.edu.vn"
+              autocomplete="email"
+              required
+            />
+            <div class="form-error" id="err-email" role="alert"></div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="reg-password">Mật khẩu *</label>
+              <input
+                type="password"
+                id="reg-password"
+                name="password"
+                class="form-control"
+                placeholder="Tối thiểu 6 ký tự"
+                autocomplete="new-password"
+                required
+              />
+              <div class="form-error" id="err-password" role="alert"></div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="reg-confirm-password">Xác nhận mật khẩu *</label>
+              <input
+                type="password"
+                id="reg-confirm-password"
+                name="confirmPassword"
+                class="form-control"
+                placeholder="Nhập lại mật khẩu"
+                autocomplete="new-password"
+                required
+              />
+              <div class="form-error" id="err-confirm-password" role="alert"></div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="reg-role">Vai trò *</label>
+              <select id="reg-role" name="role" class="form-select">
+                <option value="student" selected>Sinh viên (student)</option>
+                <option value="teacher">Giảng viên (teacher)</option>
+              </select>
+              <div class="form-error" id="err-role" role="alert"></div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="reg-level">Cấp độ đầu vào *</label>
+              <select id="reg-level" name="level" class="form-select">
+                <option value="A1">A1 — Sơ cấp mở đầu</option>
+                <option value="A2">A2 — Sơ cấp giao tiếp</option>
+                <option value="B1" selected>B1 — Trung cấp ứng dụng</option>
+                <option value="B2">B2 — Trung cao cấp học thuật</option>
+                <option value="C1">C1 — Cao cấp chuyên sâu</option>
+              </select>
+              <div class="form-error" id="err-level" role="alert"></div>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary w-full mt-2" id="reg-submit-btn">
+            Tạo tài khoản LinguaFlow
+          </button>
+        </form>
+
+        <div class="auth-card-footer">
+          <p class="text-body text-muted">
+            Đã có tài khoản? <a href="login.html" style="font-weight:700;">Đăng nhập ngay</a>
+          </p>
+          <p class="text-caption mt-2">
+            Muốn xem thử trước? <a href="visitor-preview.html">Học thử không cần đăng nhập →</a>
+          </p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="../js/modules/register.js"></script>
+</body>
+</html>
