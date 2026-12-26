@@ -134,7 +134,7 @@ if (sessionUser) {
           <div>
             <div class="kpi-label">Quá hạn / Đã đóng</div>
             <div class="kpi-value" style="color:var(--color-accent-hover);white-space:nowrap;">${closedOrOverdueCount} bài</div>
-            <div class="kpi-meta">Đã qua hạn nộp hoặc đóng thủ công</div>
+            <div class="kpi-meta">Đã quá hạn nộp hoặc đã đóng</div>
           </div>
           <span class="kpi-icon amber" aria-hidden="true">⏰</span>
         </article>

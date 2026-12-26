@@ -171,7 +171,7 @@ if (sessionUser) {
             Tổng quan lớp học · GV ${escapeHtml(sessionUser.name)}
           </h1>
           <p>
-            Theo dõi ${totalStudents} sinh viên, điểm trung bình lớp ${classAvg}/10, lọc theo cấp độ CEFR và chấm ${pendingCount} bài đang chờ.
+            Theo dõi tiến độ học tập và kết quả của sinh viên.
           </p>
         </div>
       </section>
