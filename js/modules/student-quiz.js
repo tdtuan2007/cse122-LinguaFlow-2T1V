@@ -16,7 +16,47 @@ import { renderAppShell } from "./layout.js";
 const sessionUser = requireRole(["student", "admin"]);
 
 if (sessionUser) {
+  const SETTINGS_KEY = "linguaflow_settings";
   const LETTERS = ["A", "B", "C", "D"];
+
+  function isQuizSoundEnabled() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && typeof parsed.quizSound === "boolean") {
+        return parsed.quizSound;
+      }
+    } catch {
+      // Ignore malformed settings JSON
+    }
+    return true;
+  }
+
+  function playQuizFeedbackTone(isCorrect) {
+    if (!isQuizSoundEnabled()) return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const notes = isCorrect ? [523.25, 659.25] : [260, 200];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = isCorrect ? "sine" : "triangle";
+        osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+        gain.gain.setValueAtTime(0.08, now + idx * 0.09);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.14);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.09);
+        osc.stop(now + idx * 0.09 + 0.15);
+      });
+      setTimeout(() => ctx.close?.(), 400);
+    } catch {
+      // Ignore audio policy errors when AudioContext is unavailable
+    }
+  }
 
   const state = {
     quizzes: [],
@@ -469,6 +509,7 @@ if (sessionUser) {
       if (state.selections[state.currentQIdx] === undefined) return;
       state.checkedMap[state.currentQIdx] = true;
       const ok = state.selections[state.currentQIdx] === q.answer;
+      playQuizFeedbackTone(ok);
       showToast(ok ? "Chính xác!" : "Chưa đúng — xem giải thích bên dưới nhé!", ok ? "success" : "error");
       renderPage();
     });

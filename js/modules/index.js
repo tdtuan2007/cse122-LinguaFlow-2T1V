@@ -28,17 +28,51 @@ function escapeHtml(value = "") {
     .replace(/'/g, "&#39;");
 }
 
+let activeUtterance = null;
+let speakTimer = null;
+
+function pickEnglishVoice() {
+  if (!("speechSynthesis" in window)) return null;
+  const voices = window.speechSynthesis.getVoices() || [];
+  if (voices.length === 0) return null;
+  return (
+    voices.find((v) => v.localService && /^en[-_]US$/i.test(v.lang)) ||
+    voices.find((v) => v.localService && /^en/i.test(v.lang)) ||
+    voices.find((v) => /^en[-_]US$/i.test(v.lang)) ||
+    voices.find((v) => /^en/i.test(v.lang)) ||
+    null
+  );
+}
+
+if ("speechSynthesis" in window) {
+  window.speechSynthesis.getVoices();
+  window.speechSynthesis.addEventListener?.("voiceschanged", pickEnglishVoice);
+}
+
 function speakWord(text) {
   if (!("speechSynthesis" in window)) {
     showToast("Trình duyệt chưa hỗ trợ Web Speech API.", "error");
     return;
   }
+  if (speakTimer) {
+    clearTimeout(speakTimer);
+    speakTimer = null;
+  }
   window.speechSynthesis.cancel();
+
+  const voice = pickEnglishVoice();
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "en-US";
-  utterance.rate = 0.92;
-  window.speechSynthesis.speak(utterance);
-  showToast(`Đang phát âm: "${text}"`, "success");
+  utterance.lang = voice?.lang || "en-US";
+  if (voice) utterance.voice = voice;
+  utterance.rate = 1.0;
+  activeUtterance = utterance;
+
+  speakTimer = setTimeout(() => {
+    speakTimer = null;
+    window.speechSynthesis.speak(utterance);
+  }, 40);
+
+  showToast(`Đang phát âm (1.0x): "${text}"`, "success");
 }
 
 function renderTopicsGrid() {

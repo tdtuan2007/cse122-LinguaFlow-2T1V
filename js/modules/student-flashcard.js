@@ -17,6 +17,8 @@ import { renderAppShell } from "./layout.js";
 const sessionUser = requireRole(["student", "admin"]);
 
 if (sessionUser) {
+  const SETTINGS_KEY = "linguaflow_settings";
+
   const STUDY_TIPS = {
     noun: "Danh từ: hãy đặt cụm danh từ với tính từ hoặc động từ quen thuộc (collocation) để nhớ lâu.",
     verb: "Động từ: luyện đọc kèm thì quá khứ/hiện tại hoàn thành và ghép trực tiếp với tân ngữ trong ví dụ.",
@@ -63,17 +65,70 @@ if (sessionUser) {
       .replace(/'/g, "&#39;");
   }
 
-  function speakEnglish(text, rate = 0.96) {
+  function getDefaultSpeechRate() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      const rate = Number(parsed?.audioSpeed);
+      if (Number.isFinite(rate) && rate >= 0.5 && rate <= 2.0) {
+        return rate;
+      }
+    } catch {
+      // Ignore malformed settings JSON and fall back to default 1.0x
+    }
+    return 1.0;
+  }
+
+  let activeUtterance = null;
+  let speakTimer = null;
+
+  function pickEnglishVoice() {
+    if (!("speechSynthesis" in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (voices.length === 0) return null;
+    return (
+      voices.find((v) => v.localService && /^en[-_]US$/i.test(v.lang)) ||
+      voices.find((v) => v.localService && /^en/i.test(v.lang)) ||
+      voices.find((v) => /^en[-_]US$/i.test(v.lang)) ||
+      voices.find((v) => /^en/i.test(v.lang)) ||
+      null
+    );
+  }
+
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.addEventListener?.("voiceschanged", pickEnglishVoice);
+  }
+
+  function speakEnglish(text, rate = getDefaultSpeechRate()) {
     if (!("speechSynthesis" in window)) {
       showToast("Trình duyệt không hỗ trợ phát âm Web Speech API.", "error");
       return;
     }
+    const displayRate = Number.isFinite(Number(rate)) ? Number(rate) : 1.0;
+    // Windows SAPI5 / Chromium compresses slow rates (0.75 barely differs on short words),
+    // so apply a noticeably slower engine rate for <= 0.8x while keeping UI/toast synced.
+    const engineRate = displayRate <= 0.8 ? Math.max(0.45, Number((displayRate * 0.65).toFixed(2))) : displayRate;
+
+    if (speakTimer) {
+      clearTimeout(speakTimer);
+      speakTimer = null;
+    }
     window.speechSynthesis.cancel();
+
+    const voice = pickEnglishVoice();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "en-US";
-    utterance.rate = rate;
-    window.speechSynthesis.speak(utterance);
-    showToast(`Đang đọc (${rate}x): "${text}"`, "success");
+    utterance.lang = voice?.lang || "en-US";
+    if (voice) utterance.voice = voice;
+    utterance.rate = engineRate;
+    activeUtterance = utterance;
+
+    speakTimer = setTimeout(() => {
+      speakTimer = null;
+      window.speechSynthesis.speak(utterance);
+    }, 40);
+
+    showToast(`Đang đọc (${displayRate}x): "${text}"`, "success");
   }
 
   function getSetInfo(setId) {
@@ -227,6 +282,7 @@ if (sessionUser) {
     } else {
       const card = filtered[state.currentIndex];
       const setMeta = getSetInfo(card.setId);
+      const defaultRate = getDefaultSpeechRate();
       const pos = card.partOfSpeech || "vocab";
       const tipText =
         STUDY_TIPS[pos.toLowerCase()] ||
@@ -284,7 +340,7 @@ if (sessionUser) {
                           <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
                           <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
                         </svg>
-                        Nghe phát âm (US)
+                        Nghe phát âm (${defaultRate}x)
                       </button>
                       <button type="button" class="sf-speak-btn sf-speak-slow" id="sf-btn-speak-slow">
                         Chậm 0.75x
@@ -459,7 +515,7 @@ if (sessionUser) {
         flipCurrentCard();
       });
       card3d.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
+        if (e.key === "Enter") {
           e.preventDefault();
           flipCurrentCard();
         }
@@ -468,17 +524,17 @@ if (sessionUser) {
 
     document.getElementById("sf-btn-speak")?.addEventListener("click", (e) => {
       e.stopPropagation();
-      speakEnglish(activeCard.word, 0.96);
+      speakEnglish(activeCard.word, getDefaultSpeechRate());
     });
 
     document.getElementById("sf-btn-speak-slow")?.addEventListener("click", (e) => {
       e.stopPropagation();
-      speakEnglish(activeCard.word, 0.72);
+      speakEnglish(activeCard.word, 0.75);
     });
 
     document.getElementById("sf-btn-speak-example")?.addEventListener("click", (e) => {
       e.stopPropagation();
-      speakEnglish(activeCard.example, 0.92);
+      speakEnglish(activeCard.example, getDefaultSpeechRate());
     });
 
     document.getElementById("sf-mark-review")?.addEventListener("click", () => markCardStatus(false));
@@ -514,25 +570,40 @@ if (sessionUser) {
   // Global keyboard shortcuts for fast flashcard study
   document.addEventListener("keydown", (e) => {
     const tag = (e.target?.tagName || "").toUpperCase();
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) {
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
 
     const filtered = getFilteredCards();
     if (filtered.length === 0) return;
 
-    if (e.code === "Space" && document.activeElement?.id !== "sf-flashcard-3d") {
+    if (e.code === "Space" || e.key === " ") {
       e.preventDefault();
       flipCurrentCard();
     } else if (e.key === "1") {
       markCardStatus(false);
     } else if (e.key === "2") {
       markCardStatus(true);
-    } else if (e.key === "ArrowLeft" && state.currentIndex > 0) {
-      state.currentIndex -= 1;
-      state.isFlipped = false;
-      renderWorkspace();
-    } else if (e.key === "ArrowRight" && state.currentIndex < filtered.length - 1) {
-      state.currentIndex += 1;
-      state.isFlipped = false;
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      if (state.currentIndex > 0) {
+        state.currentIndex -= 1;
+        state.isFlipped = false;
+        renderWorkspace();
+      }
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      if (state.currentIndex < filtered.length - 1) {
+        state.currentIndex += 1;
+        state.isFlipped = false;
+        renderWorkspace();
+      }
+    }
+  });
+
+  window.addEventListener("storage", (e) => {
+    if (e.key === SETTINGS_KEY) {
       renderWorkspace();
     }
   });

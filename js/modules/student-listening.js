@@ -16,10 +16,47 @@ import { renderAppShell } from "./layout.js";
 const sessionUser = requireRole(["student", "admin"]);
 
 if (sessionUser) {
+  const SETTINGS_KEY = "linguaflow_settings";
   const DISTRACTORS = ["luggage", "schedule", "library", "journey", "notebook", "grammar"];
   const WAVE_HEIGHTS = [
     36, 62, 84, 52, 76, 95, 58, 40, 88, 70, 48, 82, 92, 64, 42, 74, 86, 54, 68, 56, 38, 66, 78, 46,
   ];
+
+  function getDefaultAudioSpeed() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      const rate = Number(parsed?.audioSpeed);
+      if ([0.75, 1, 1.25].includes(rate)) return rate;
+    } catch {
+      // Ignore malformed settings JSON
+    }
+    return 1.0;
+  }
+
+  function mapEngineRate(displayRate) {
+    if (displayRate <= 0.8) return Math.max(0.45, Number((displayRate * 0.65).toFixed(2)));
+    if (displayRate >= 1.2) return Number((displayRate * 1.12).toFixed(2));
+    return displayRate;
+  }
+
+  function pickEnglishVoice() {
+    if (!("speechSynthesis" in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (voices.length === 0) return null;
+    return (
+      voices.find((v) => v.localService && /^en[-_]US$/i.test(v.lang)) ||
+      voices.find((v) => v.localService && /^en/i.test(v.lang)) ||
+      voices.find((v) => /^en[-_]US$/i.test(v.lang)) ||
+      voices.find((v) => /^en/i.test(v.lang)) ||
+      null
+    );
+  }
+
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.addEventListener?.("voiceschanged", pickEnglishVoice);
+  }
 
   const state = {
     lessons: [],
@@ -28,7 +65,7 @@ if (sessionUser) {
     searchQuery: "",
     activeLessonId: null,
     showTranscript: true,
-    playbackRate: 1.0,
+    playbackRate: getDefaultAudioSpeed(),
     isPlaying: false,
     elapsedSec: 0,
     activeSentenceIdx: 0,
@@ -39,6 +76,8 @@ if (sessionUser) {
   };
 
   let timerHandle = null;
+  let speakTimer = null;
+  let activeUtterance = null;
 
   renderAppShell({
     role: "student",
@@ -115,6 +154,11 @@ if (sessionUser) {
       clearInterval(timerHandle);
       timerHandle = null;
     }
+    if (speakTimer) {
+      clearTimeout(speakTimer);
+      speakTimer = null;
+    }
+    activeUtterance = null;
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -162,17 +206,25 @@ if (sessionUser) {
 
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
+      const voice = pickEnglishVoice();
       const utterance = new SpeechSynthesisUtterance(lesson.transcript);
-      utterance.lang = "en-US";
-      utterance.rate = state.playbackRate;
+      utterance.lang = voice?.lang || "en-US";
+      if (voice) utterance.voice = voice;
+      utterance.rate = mapEngineRate(state.playbackRate);
       utterance.onend = () => {
-        if (state.isPlaying) {
+        if (state.isPlaying && activeUtterance === utterance) {
           stopPlayback();
           state.elapsedSec = duration;
           renderPage();
         }
       };
-      window.speechSynthesis.speak(utterance);
+      activeUtterance = utterance;
+      speakTimer = setTimeout(() => {
+        speakTimer = null;
+        if (state.isPlaying && activeUtterance === utterance) {
+          window.speechSynthesis.speak(utterance);
+        }
+      }, 40);
     } else {
       showToast("Đang chạy chế độ audio mô phỏng (trình duyệt không hỗ trợ Speech API).", "success");
     }
@@ -204,10 +256,18 @@ if (sessionUser) {
       return;
     }
     window.speechSynthesis.cancel();
+    const voice = pickEnglishVoice();
     const u = new SpeechSynthesisUtterance(sentenceText);
-    u.lang = "en-US";
-    u.rate = state.playbackRate;
-    window.speechSynthesis.speak(u);
+    u.lang = voice?.lang || "en-US";
+    if (voice) u.voice = voice;
+    u.rate = mapEngineRate(state.playbackRate);
+    activeUtterance = u;
+    speakTimer = setTimeout(() => {
+      speakTimer = null;
+      if (activeUtterance === u) {
+        window.speechSynthesis.speak(u);
+      }
+    }, 40);
     showToast(`Đang đọc lại câu #${idx + 1} (${state.playbackRate}x)`, "success");
   }
 
