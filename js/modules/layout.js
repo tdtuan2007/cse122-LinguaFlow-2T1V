@@ -7,6 +7,7 @@
 import { getCurrentUser, logout } from "../main.js";
 
 const THEME_STORAGE_KEY = "linguaflow_theme";
+const SETTINGS_STORAGE_KEY = "linguaflow_settings";
 
 const ICONS = {
   logo: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`,
@@ -84,6 +85,13 @@ export function getInitials(name = "LF") {
 export function initTheme() {
   const saved = localStorage.getItem(THEME_STORAGE_KEY) || "light";
   document.documentElement.dataset.theme = saved;
+  try {
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    document.documentElement.style.fontSize = parsed?.fontSize === "large" ? "17.5px" : "16px";
+  } catch {
+    document.documentElement.style.fontSize = "16px";
+  }
   return saved;
 }
 
@@ -91,6 +99,18 @@ export function setTheme(theme) {
   const next = theme === "dark" ? "dark" : "light";
   document.documentElement.dataset.theme = next;
   localStorage.setItem(THEME_STORAGE_KEY, next);
+  try {
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        parsed.theme = next;
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(parsed));
+      }
+    }
+  } catch {
+    // Ignore malformed settings JSON
+  }
   return next;
 }
 
