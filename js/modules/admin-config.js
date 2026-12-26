@@ -131,7 +131,6 @@ if (sessionUser) {
           <div>
             <div class="kpi-label">Chủ đề đang mở</div>
             <div class="kpi-value">${activeTopics}</div>
-            <div class="kpi-meta">Tổng ${state.topics.length} chủ đề trong db.json</div>
           </div>
           <span class="kpi-icon">CD</span>
         </article>
@@ -140,7 +139,6 @@ if (sessionUser) {
           <div>
             <div class="kpi-label">Chủ đề lưu trữ</div>
             <div class="kpi-value" style="color:${archivedTopics > 0 ? "var(--color-accent)" : "var(--color-ink)"};">${archivedTopics}</div>
-            <div class="kpi-meta">Ẩn mềm (Archive), không xóa cứng</div>
           </div>
           <span class="kpi-icon amber">AR</span>
         </article>
@@ -149,7 +147,6 @@ if (sessionUser) {
           <div>
             <div class="kpi-label">Cấp độ CEFR mở</div>
             <div class="kpi-value">${enabledLevels} / ${state.config.cefrLevels.length}</div>
-            <div class="kpi-meta">Thang chuẩn Châu Âu A1–C2</div>
           </div>
           <span class="kpi-icon info">CE</span>
         </article>
@@ -158,7 +155,6 @@ if (sessionUser) {
           <div>
             <div class="kpi-label">Loại bài luyện bật</div>
             <div class="kpi-value">${enabledPractices} / ${state.config.practiceTypes.length}</div>
-            <div class="kpi-meta">Đồng bộ LocalStorage hệ thống</div>
           </div>
           <span class="kpi-icon success">✓</span>
         </article>
