@@ -387,7 +387,7 @@ if (sessionUser) {
                 </div>
                 <div class="flex items-center justify-between gap-2" style="flex-wrap:wrap;">
                   <span style="font-size:12px;color:var(--color-text-muted);">
-                    ${escapeHtml(getTopicName(l.topicId))} · ${(l.blanks || []).length} chỗ trống · ${l.durationSec || 90}s
+                    ${escapeHtml(getTopicName(l.topicId))} · ${l.durationSec || 90}s
                   </span>
                   ${statusBadge}
                 </div>
