@@ -19,6 +19,40 @@ const RUBRIC_CRITERIA = [
 const sessionUser = requireRole(["teacher", "admin"]);
 
 if (sessionUser) {
+  const SETTINGS_KEY = "linguaflow_settings";
+  let activeUtterance = null;
+  let speakTimer = null;
+
+  function getDefaultAudioSpeed() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      const rate = Number(parsed?.audioSpeed);
+      if (Number.isFinite(rate) && rate >= 0.5 && rate <= 2.0) return rate;
+    } catch {
+      // Ignore malformed settings JSON
+    }
+    return 1.0;
+  }
+
+  function pickEnglishVoice() {
+    if (!("speechSynthesis" in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (voices.length === 0) return null;
+    return (
+      voices.find((v) => v.localService && /^en[-_]US$/i.test(v.lang)) ||
+      voices.find((v) => v.localService && /^en/i.test(v.lang)) ||
+      voices.find((v) => /^en[-_]US$/i.test(v.lang)) ||
+      voices.find((v) => /^en/i.test(v.lang)) ||
+      null
+    );
+  }
+
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.addEventListener?.("voiceschanged", pickEnglishVoice);
+  }
+
   const params = new URLSearchParams(window.location.search);
   const initialSubmissionId = params.get("submissionId");
   const initialAssignmentId = params.get("assignmentId");
@@ -39,8 +73,8 @@ if (sessionUser) {
   renderAppShell({
     role: "teacher",
     activePage: "teacher-grading",
-    pageTitle: "Chấm bài & Phản hồi",
-    pageSubtitle: "Xem bài Writing / nghe Audio Speaking, chọn nhanh Rubric & gửi điểm ngay cho Sinh viên",
+    pageTitle: "Chấm bài & Nhận xét",
+    pageSubtitle: "Chấm điểm bài nói, bài viết và gửi nhận xét cho sinh viên",
     searchPlaceholder: "Tìm bài nộp theo tên SV hoặc tên bài tập...",
     showSearch: true,
     onSearch: (val) => {
@@ -94,6 +128,11 @@ if (sessionUser) {
       clearInterval(state.audioTimer);
       state.audioTimer = null;
     }
+    if (speakTimer) {
+      clearTimeout(speakTimer);
+      speakTimer = null;
+    }
+    activeUtterance = null;
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -117,16 +156,11 @@ if (sessionUser) {
       <section class="hero-banner">
         <div>
           <h1 class="text-h2" style="color:#ffffff;">
-            Chấm bài Nói / Viết &amp; Gửi Phản hồi
+            Chấm bài Nói / Viết &amp; Gửi Nhận xét
           </h1>
           <p>
-            Xem bài viết và nghe bản ghi âm của sinh viên, đánh giá nhanh theo tiêu chí Rubric, chấm điểm thang 10 và gửi nhận xét chi tiết.
+            Xem bài viết và nghe bản ghi âm của sinh viên, đánh giá nhanh theo tiêu chí, chấm điểm thang 10 và gửi nhận xét chi tiết.
           </p>
-        </div>
-        <div class="flex gap-2" style="flex-wrap:wrap;">
-          <button type="button" class="btn btn-accent" id="btn-jump-pending">
-            Lọc bài chờ chấm (${pendingList.length})
-          </button>
         </div>
       </section>
 
@@ -135,16 +169,16 @@ if (sessionUser) {
         <article class="kpi-card">
           <div>
             <div class="kpi-label">Tổng bài nộp</div>
-            <div class="kpi-value" style="color:var(--color-primary);">${total} bài</div>
+            <div class="kpi-value" style="color:var(--color-primary);white-space:nowrap;">${total} bài</div>
             <div class="kpi-meta">Từ toàn bộ sinh viên trong lớp</div>
           </div>
           <span class="kpi-icon" aria-hidden="true">📥</span>
         </article>
 
-        <article class="kpi-card" style="border-color:var(--color-accent);background:var(--color-accent-soft);">
+        <article class="kpi-card">
           <div>
-            <div class="kpi-label" style="color:var(--color-accent-hover);">Đang chờ chấm</div>
-            <div class="kpi-value" style="color:var(--color-accent-hover);">${pendingList.length} bài</div>
+            <div class="kpi-label">Đang chờ chấm</div>
+            <div class="kpi-value" style="color:var(--color-accent-hover);white-space:nowrap;">${pendingList.length} bài</div>
             <div class="kpi-meta">Cần chấm điểm &amp; gửi nhận xét</div>
           </div>
           <span class="kpi-icon amber" aria-hidden="true">⏳</span>
@@ -153,7 +187,7 @@ if (sessionUser) {
         <article class="kpi-card">
           <div>
             <div class="kpi-label">Đã hoàn tất chấm</div>
-            <div class="kpi-value" style="color:var(--color-success);">${gradedList.length} bài</div>
+            <div class="kpi-value" style="color:var(--color-success);white-space:nowrap;">${gradedList.length} bài</div>
             <div class="kpi-meta">Sinh viên đã nhận được phản hồi</div>
           </div>
           <span class="kpi-icon success" aria-hidden="true">✓</span>
@@ -162,7 +196,7 @@ if (sessionUser) {
         <article class="kpi-card">
           <div>
             <div class="kpi-label">Điểm trung bình đã chấm</div>
-            <div class="kpi-value" style="color:var(--color-info);">${avgGraded} / 10</div>
+            <div class="kpi-value" style="color:var(--color-info);white-space:nowrap;">${avgGraded} / 10</div>
             <div class="kpi-meta">Tính trên ${gradedList.length} bài đã công bố</div>
           </div>
           <span class="kpi-icon info" aria-hidden="true">⭐</span>
@@ -303,8 +337,8 @@ if (sessionUser) {
                   </div>
                   ${
                     isPending
-                      ? `<span class="badge badge-amber">Chờ chấm</span>`
-                      : `<span class="badge badge-success">${Number(sub.score).toFixed(1)} / 10</span>`
+                      ? `<span class="badge badge-amber" style="white-space:nowrap;">Chờ chấm</span>`
+                      : `<span class="badge badge-success" style="white-space:nowrap;">${Number(sub.score).toFixed(1)} / 10</span>`
                   }
                 </div>
                 <div style="font-size:12.5px;color:var(--color-text-secondary);margin-bottom:4px;">
@@ -390,7 +424,7 @@ if (sessionUser) {
               </button>
               <div style="flex:1;min-width:160px;">
                 <div style="font-size:12.5px;font-weight:700;color:var(--color-ink);margin-bottom:5px;">
-                  ${escapeHtml(sub.audioUrl || "assets/audio/speaking-sample.mp3")}
+                  Bản ghi âm bài nói của ${escapeHtml(stu.name)}
                 </div>
                 <div style="height:6px;border-radius:999px;background:var(--color-border);overflow:hidden;">
                   <div id="gr-audio-bar" style="height:100%;width:0%;background:var(--color-primary);transition:width 0.2s linear;"></div>
@@ -477,17 +511,42 @@ if (sessionUser) {
         }
         state.isPlayingAudio = true;
         state.audioProgress = 0;
+        const displayRate = getDefaultAudioSpeed();
+        const engineRate =
+          displayRate <= 0.8
+            ? Math.max(0.45, Number((displayRate * 0.65).toFixed(2)))
+            : displayRate >= 1.2
+              ? Number((displayRate * 1.12).toFixed(2))
+              : displayRate;
         playBtn.textContent = "⏸ Tạm dừng";
+        showToast(`Đang phát Audio bài nộp (${displayRate}x)...`, "success");
 
         if ("speechSynthesis" in window && sub.content) {
           window.speechSynthesis.cancel();
+          const voice = pickEnglishVoice();
           const u = new SpeechSynthesisUtterance(sub.content);
-          u.lang = "en-US";
-          window.speechSynthesis.speak(u);
+          u.lang = voice?.lang || "en-US";
+          if (voice) u.voice = voice;
+          u.rate = engineRate;
+          u.onend = () => {
+            if (activeUtterance === u) {
+              stopAudioSimulation();
+              const bar = document.getElementById("gr-audio-bar");
+              if (bar) bar.style.width = "100%";
+              if (playBtn) playBtn.textContent = "▶ Phát lại";
+            }
+          };
+          activeUtterance = u;
+          speakTimer = setTimeout(() => {
+            speakTimer = null;
+            if (state.isPlayingAudio && activeUtterance === u) {
+              window.speechSynthesis.speak(u);
+            }
+          }, 40);
         }
 
         state.audioTimer = setInterval(() => {
-          state.audioProgress += 5;
+          state.audioProgress += 5 * displayRate;
           const bar = document.getElementById("gr-audio-bar");
           const timeEl = document.getElementById("gr-audio-time");
           if (bar) bar.style.width = `${Math.min(100, state.audioProgress)}%`;

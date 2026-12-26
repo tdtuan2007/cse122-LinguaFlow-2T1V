@@ -11,6 +11,74 @@ import { renderAppShell } from "./layout.js";
 const sessionUser = requireRole(["teacher", "admin"]);
 
 if (sessionUser) {
+  const SETTINGS_KEY = "linguaflow_settings";
+  let activeUtterance = null;
+  let speakTimer = null;
+
+  function getDefaultAudioSpeed() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      const rate = Number(parsed?.audioSpeed);
+      if (Number.isFinite(rate) && rate >= 0.5 && rate <= 2.0) return rate;
+    } catch {
+      // Ignore malformed settings JSON
+    }
+    return 1.0;
+  }
+
+  function pickEnglishVoice() {
+    if (!("speechSynthesis" in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (voices.length === 0) return null;
+    return (
+      voices.find((v) => v.localService && /^en[-_]US$/i.test(v.lang)) ||
+      voices.find((v) => v.localService && /^en/i.test(v.lang)) ||
+      voices.find((v) => /^en[-_]US$/i.test(v.lang)) ||
+      voices.find((v) => /^en/i.test(v.lang)) ||
+      null
+    );
+  }
+
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.addEventListener?.("voiceschanged", pickEnglishVoice);
+  }
+
+  function speakEnglish(text) {
+    if (!("speechSynthesis" in window)) {
+      showToast(`Phát âm mẫu: ${text}`, "success");
+      return;
+    }
+    const displayRate = getDefaultAudioSpeed();
+    const engineRate =
+      displayRate <= 0.8
+        ? Math.max(0.45, Number((displayRate * 0.65).toFixed(2)))
+        : displayRate >= 1.2
+          ? Number((displayRate * 1.12).toFixed(2))
+          : displayRate;
+
+    if (speakTimer) {
+      clearTimeout(speakTimer);
+      speakTimer = null;
+    }
+    window.speechSynthesis.cancel();
+
+    const voice = pickEnglishVoice();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = voice?.lang || "en-US";
+    if (voice) utter.voice = voice;
+    utter.rate = engineRate;
+    activeUtterance = utter;
+
+    speakTimer = setTimeout(() => {
+      speakTimer = null;
+      window.speechSynthesis.speak(utter);
+    }, 40);
+
+    showToast(`Đang phát âm (${displayRate}x): "${text}"`, "success");
+  }
+
   const state = {
     topics: [],
     vocabSets: [],
@@ -116,19 +184,11 @@ if (sessionUser) {
       <section class="hero-banner">
         <div>
           <h1 class="text-h2" style="color:#ffffff;">
-            Quản lý Bộ từ vựng &amp; Thẻ Flashcard
+            Quản lý Từ vựng &amp; Thẻ Flashcard
           </h1>
           <p>
-            Xây dựng và quản lý các bộ từ vựng chuẩn CEFR (A1–C2) kèm phiên âm IPA, nghĩa và ví dụ minh họa cho sinh viên ôn tập mỗi ngày.
+            Tổ chức bộ từ vựng chuẩn CEFR theo chủ đề kèm phiên âm IPA, nghĩa và ví dụ minh họa.
           </p>
-        </div>
-        <div class="flex gap-2" style="flex-wrap:wrap;">
-          <button type="button" class="btn btn-accent" id="btn-open-new-set">
-            + Tạo bộ từ mới
-          </button>
-          <button type="button" class="btn btn-secondary" id="btn-open-new-card-hero">
-            + Thêm thẻ Flashcard
-          </button>
         </div>
       </section>
 
@@ -137,7 +197,7 @@ if (sessionUser) {
         <article class="kpi-card">
           <div>
             <div class="kpi-label">Bộ từ vựng</div>
-            <div class="kpi-value" style="color:var(--color-primary);">${activeSets.length} bộ</div>
+            <div class="kpi-value" style="color:var(--color-primary);white-space:nowrap;">${activeSets.length} bộ</div>
             <div class="kpi-meta">${publishedSets.length} xuất bản · ${draftSets.length} nháp · ${archivedSets.length} lưu trữ</div>
           </div>
           <span class="kpi-icon" aria-hidden="true">
@@ -148,7 +208,7 @@ if (sessionUser) {
         <article class="kpi-card">
           <div>
             <div class="kpi-label">Thẻ Flashcard hoạt động</div>
-            <div class="kpi-value" style="color:var(--color-success);">${activeCards.length} thẻ</div>
+            <div class="kpi-value" style="color:var(--color-success);white-space:nowrap;">${activeCards.length} thẻ</div>
             <div class="kpi-meta">Đủ phiên âm IPA, nghĩa &amp; câu ví dụ</div>
           </div>
           <span class="kpi-icon success" aria-hidden="true">
@@ -156,28 +216,28 @@ if (sessionUser) {
           </span>
         </article>
 
-        <article class="kpi-card">
-          <div>
+        <article class="kpi-card" style="overflow:hidden;">
+          <div style="min-width:0;flex:1;">
             <div class="kpi-label">Chủ đề đào tạo</div>
-            <div class="kpi-value" style="color:var(--color-info);">${activeTopics.length} chủ đề</div>
+            <div class="kpi-value" style="color:var(--color-info);font-size:clamp(20px,1.9vw,26px);">${activeTopics.length} chủ đề</div>
             <div class="kpi-meta">Phân nhóm theo chủ đề giảng dạy</div>
           </div>
-          <span class="kpi-icon info" aria-hidden="true">
+          <span class="kpi-icon info" style="flex-shrink:0;" aria-hidden="true">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           </span>
         </article>
 
-        <article class="kpi-card" style="border-color:var(--color-accent);background:var(--color-accent-soft);">
-          <div>
+        <article class="kpi-card" style="border-color:var(--color-accent);background:var(--color-accent-soft);overflow:hidden;">
+          <div style="min-width:0;flex:1;">
             <div class="kpi-label" style="color:var(--color-accent-hover);">Bộ đang chọn</div>
-            <div class="kpi-value" style="color:var(--color-accent-hover);" id="kpi-selected-count">
+            <div class="kpi-value" style="color:var(--color-accent-hover);font-size:clamp(20px,1.9vw,26px);" id="kpi-selected-count">
               ${selectedSet ? `${getActiveCardCount(selectedSet.id)} thẻ` : "0 thẻ"}
             </div>
-            <div class="kpi-meta" id="kpi-selected-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px;">
+            <div class="kpi-meta" id="kpi-selected-title" style="white-space:normal;overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
               ${selectedSet ? escapeHtml(selectedSet.title) : "Chưa chọn bộ từ"}
             </div>
           </div>
-          <span class="kpi-icon amber" aria-hidden="true">
+          <span class="kpi-icon amber" style="flex-shrink:0;" aria-hidden="true">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
           </span>
         </article>
@@ -452,16 +512,7 @@ if (sessionUser) {
         <button type="button" class="btn btn-primary btn-sm" id="btn-add-card-inline">+ Thêm thẻ</button>
       </div>
 
-      <div class="filter-bar">
-        <input
-          type="search"
-          id="vm-card-search"
-          class="form-control"
-          value="${escapeAttr(state.cardSearchQuery)}"
-          placeholder="Tìm từ tiếng Anh, IPA, nghĩa..."
-          aria-label="Tìm thẻ flashcard trong bộ"
-          style="min-height:36px;padding:6px 12px;flex:1;min-width:180px;font-size:13px;"
-        />
+      <div class="filter-bar" style="justify-content:flex-end;">
         <label class="flex items-center gap-2" style="font-size:12.5px;color:var(--color-text-secondary);cursor:pointer;">
           <input type="checkbox" id="vm-show-archived-cards" ${state.showArchivedCards ? "checked" : ""} />
           <span>Hiện thẻ đã lưu trữ</span>
@@ -578,15 +629,7 @@ if (sessionUser) {
     listEl.querySelectorAll("[data-speak-word]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const word = btn.getAttribute("data-speak-word");
-        if ("speechSynthesis" in window) {
-          window.speechSynthesis.cancel();
-          const utter = new SpeechSynthesisUtterance(word);
-          utter.lang = "en-US";
-          utter.rate = 0.95;
-          window.speechSynthesis.speak(utter);
-        } else {
-          showToast(`Phát âm mẫu: ${word}`, "success");
-        }
+        if (word) speakEnglish(word);
       });
     });
 

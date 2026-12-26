@@ -105,13 +105,8 @@ if (sessionUser) {
             Giao bài tập &amp; Theo dõi tỷ lệ nộp của lớp
           </h1>
           <p>
-            Giao bài luyện Nói (Speaking), Viết (Writing) hoặc Từ vựng, thiết lập hạn nộp và chuyển nhanh sang chấm điểm.
+            Giao bài luyện Nói (Speaking), Viết (Writing) hoặc Từ vựng, thiết lập hạn nộp và theo dõi tiến độ hoàn thành của lớp.
           </p>
-        </div>
-        <div class="flex gap-2" style="flex-wrap:wrap;">
-          <a href="teacher-grading.html" class="btn btn-accent">
-            Mở hàng đợi Chấm bài →
-          </a>
         </div>
       </section>
 
@@ -120,7 +115,7 @@ if (sessionUser) {
         <article class="kpi-card">
           <div>
             <div class="kpi-label">Tổng bài đã giao</div>
-            <div class="kpi-value" style="color:var(--color-primary);">${activeAssignments.length} bài</div>
+            <div class="kpi-value" style="color:var(--color-primary);white-space:nowrap;">${activeAssignments.length} bài</div>
             <div class="kpi-meta">${state.assignments.length - activeAssignments.length} bài đã lưu trữ</div>
           </div>
           <span class="kpi-icon" aria-hidden="true">📋</span>
@@ -129,7 +124,7 @@ if (sessionUser) {
         <article class="kpi-card">
           <div>
             <div class="kpi-label">Đang mở nộp</div>
-            <div class="kpi-value" style="color:var(--color-success);">${openCount} bài</div>
+            <div class="kpi-value" style="color:var(--color-success);white-space:nowrap;">${openCount} bài</div>
             <div class="kpi-meta">Sinh viên đang có thể nộp bài</div>
           </div>
           <span class="kpi-icon success" aria-hidden="true">✓</span>
@@ -138,7 +133,7 @@ if (sessionUser) {
         <article class="kpi-card">
           <div>
             <div class="kpi-label">Quá hạn / Đã đóng</div>
-            <div class="kpi-value" style="color:var(--color-accent-hover);">${closedOrOverdueCount} bài</div>
+            <div class="kpi-value" style="color:var(--color-accent-hover);white-space:nowrap;">${closedOrOverdueCount} bài</div>
             <div class="kpi-meta">Đã qua hạn nộp hoặc đóng thủ công</div>
           </div>
           <span class="kpi-icon amber" aria-hidden="true">⏰</span>
@@ -147,16 +142,16 @@ if (sessionUser) {
         <article class="kpi-card">
           <div>
             <div class="kpi-label">Tỷ lệ nộp trung bình</div>
-            <div class="kpi-value" style="color:var(--color-info);">${avgRate}%</div>
+            <div class="kpi-value" style="color:var(--color-info);white-space:nowrap;">${avgRate}%</div>
             <div class="kpi-meta">Tính trên ${state.activeStudentCount} SV đang hoạt động</div>
           </div>
           <span class="kpi-icon info" aria-hidden="true">📊</span>
         </article>
       </section>
 
-      <!-- 2-Column Layout: Left Tracking Table + Right Create Assignment Form -->
-      <div class="bento-grid-main">
-        <!-- LEFT: Tracking Table -->
+      <!-- Full-Width Stacked Layout: Tracking Table + Create Assignment Form (zero cut-off columns) -->
+      <div style="display:flex;flex-direction:column;gap:18px;">
+        <!-- Tracking Table -->
         <section class="card">
           <div class="card-header" style="flex-wrap:wrap;">
             <div>
@@ -196,29 +191,40 @@ if (sessionUser) {
           <div id="assignments-table-container"></div>
         </section>
 
-        <!-- RIGHT: Create Assignment Form -->
+        <!-- Create Assignment Form -->
         <section class="card">
           <div class="card-header">
             <div>
               <h2 class="card-title">Giao bài tập mới</h2>
               <p class="text-caption">Bài giao sẽ hiển thị ngay trên trang Sinh viên</p>
             </div>
-            <span class="badge badge-teal">Tạo mới</span>
+            <span class="badge badge-teal" style="white-space:nowrap;">Tạo mới</span>
           </div>
 
           <form id="form-create-assignment" novalidate>
-            <div class="form-group">
-              <label class="form-label" for="asg-title">
-                Tiêu đề bài tập <span style="color:var(--color-danger);">*</span>
-              </label>
-              <input
-                class="form-control"
-                id="asg-title"
-                type="text"
-                placeholder="VD: Ghi âm 1 phút nói về kế hoạch cuối tuần"
-                required
-              />
-              <div class="form-error hidden" id="err-asg-title"></div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="asg-title">
+                  Tiêu đề bài tập <span style="color:var(--color-danger);">*</span>
+                </label>
+                <input
+                  class="form-control"
+                  id="asg-title"
+                  type="text"
+                  placeholder="VD: Ghi âm 1 phút nói về kế hoạch cuối tuần"
+                  required
+                />
+                <div class="form-error hidden" id="err-asg-title"></div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="asg-topic">Chủ đề</label>
+                <select class="form-select" id="asg-topic">
+                  ${activeTopics
+                    .map((t) => `<option value="${t.id}">${escapeHtml(t.name)} (${escapeHtml(t.level)})</option>`)
+                    .join("")}
+                </select>
+              </div>
             </div>
 
             <div class="form-row">
@@ -240,28 +246,21 @@ if (sessionUser) {
                   <option value="C1">C1</option>
                 </select>
               </div>
+
+              <div class="form-group">
+                <label class="form-label" for="asg-due">
+                  Hạn nộp bài <span style="color:var(--color-danger);">*</span>
+                </label>
+                <input class="form-control" id="asg-due" type="datetime-local" value="${defaultDue}" required />
+                <div class="form-error hidden" id="err-asg-due"></div>
+              </div>
             </div>
 
-            <div class="form-group">
-              <label class="form-label" for="asg-topic">Chủ đề</label>
-              <select class="form-select" id="asg-topic">
-                ${activeTopics
-                  .map((t) => `<option value="${t.id}">${escapeHtml(t.name)} (${escapeHtml(t.level)})</option>`)
-                  .join("")}
-              </select>
+            <div class="flex" style="justify-content:flex-end;">
+              <button type="submit" class="btn btn-primary" id="btn-submit-assignment">
+                + Giao bài cho cả lớp
+              </button>
             </div>
-
-            <div class="form-group">
-              <label class="form-label" for="asg-due">
-                Hạn nộp bài (Due Date) <span style="color:var(--color-danger);">*</span>
-              </label>
-              <input class="form-control" id="asg-due" type="datetime-local" value="${defaultDue}" required />
-              <div class="form-error hidden" id="err-asg-due"></div>
-            </div>
-
-            <button type="submit" class="btn btn-primary" id="btn-submit-assignment" style="width:100%;">
-              + Giao bài cho cả lớp
-            </button>
           </form>
         </section>
       </div>
