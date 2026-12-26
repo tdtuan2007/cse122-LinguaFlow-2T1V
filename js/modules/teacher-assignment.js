@@ -203,7 +203,7 @@ if (sessionUser) {
               <h2 class="card-title">Giao bài tập mới</h2>
               <p class="text-caption">Bài giao sẽ hiển thị ngay trên trang Sinh viên</p>
             </div>
-            <span class="badge badge-teal">CRUD · Create</span>
+            <span class="badge badge-teal">Tạo mới</span>
           </div>
 
           <form id="form-create-assignment" novalidate>
@@ -430,7 +430,12 @@ if (sessionUser) {
                         ${
                           st === "archived"
                             ? `<button type="button" class="btn btn-primary btn-sm" data-reopen-asg="${a.id}" style="min-height:30px;padding:0 10px;font-size:12px;">Khôi phục</button>`
-                            : `<button type="button" class="btn btn-danger-soft btn-sm" data-archive-asg="${a.id}" style="min-height:30px;padding:0 10px;font-size:12px;">Lưu trữ</button>`
+                            : `${
+                                st === "closed"
+                                  ? `<button type="button" class="btn btn-primary btn-sm" data-reopen-asg="${a.id}" style="min-height:30px;padding:0 10px;font-size:12px;">Mở lại</button>`
+                                  : `<button type="button" class="btn btn-secondary btn-sm" data-close-asg="${a.id}" style="min-height:30px;padding:0 10px;font-size:12px;">Đóng bài</button>`
+                              }
+                              <button type="button" class="btn btn-danger-soft btn-sm" data-archive-asg="${a.id}" style="min-height:30px;padding:0 10px;font-size:12px;">Lưu trữ</button>`
                         }
                       </div>
                     </td>
@@ -442,6 +447,21 @@ if (sessionUser) {
         </table>
       </div>
     `;
+
+    container.querySelectorAll("[data-close-asg]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-close-asg");
+        try {
+          const updated = await api.update("assignments", id, { status: "closed" });
+          const idx = state.assignments.findIndex((a) => String(a.id) === String(id));
+          if (idx !== -1 && updated) state.assignments[idx] = updated;
+          showToast("Đã đóng bài tập (SV vẫn xem lại được nhưng không nộp mới).", "success");
+          renderPage();
+        } catch {
+          showToast("Không thể đóng bài tập.", "error");
+        }
+      });
+    });
 
     container.querySelectorAll("[data-archive-asg]").forEach((btn) => {
       btn.addEventListener("click", async () => {

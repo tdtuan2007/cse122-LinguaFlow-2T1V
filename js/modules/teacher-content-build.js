@@ -122,7 +122,7 @@ if (sessionUser) {
             Soạn Bài luyện nghe &amp; Bộ câu hỏi Quiz
           </h1>
           <p>
-            Đánh dấu từ cần điền bằng ngoặc vuông <code>[word]</code> để tự động sinh mảng <code>blanks[]</code>, và soạn câu hỏi trắc nghiệm 4 đáp án kèm giải thích tức thì.
+            Biên soạn bài luyện nghe điền từ vào chỗ trống (đặt từ cần điền trong ngoặc vuông [từ khóa]) và bộ câu hỏi trắc nghiệm 4 đáp án kèm giải thích chi tiết.
           </p>
         </div>
         <div class="flex gap-2" style="flex-wrap:wrap;">
@@ -167,7 +167,7 @@ if (sessionUser) {
             <div class="kpi-value" style="color:var(--color-accent-hover);font-size:22px;">
               ${state.activeTab === "listening" ? "Bài nghe" : "Đề Quiz"}
             </div>
-            <div class="kpi-meta">CRUD: Tạo · Sửa · Lưu trữ (Archive)</div>
+            <div class="kpi-meta">Tạo mới · Chỉnh sửa · Lưu trữ</div>
           </div>
           <span class="kpi-icon amber" aria-hidden="true">✎</span>
         </article>
@@ -439,7 +439,7 @@ if (sessionUser) {
                  ${
                    isArchived
                      ? `<button type="button" class="btn btn-primary btn-sm" id="btn-restore-lesson">Khôi phục</button>`
-                     : `<button type="button" class="btn btn-danger-soft btn-sm" id="btn-archive-lesson">Lưu trữ (Archive)</button>`
+                     : `<button type="button" class="btn btn-danger-soft btn-sm" id="btn-archive-lesson">Lưu trữ</button>`
                  }
                </div>`
             : ""
@@ -480,7 +480,7 @@ if (sessionUser) {
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="ls-audio">Đường dẫn Audio (mô phỏng)</label>
+            <label class="form-label" for="ls-audio">Đường dẫn tệp âm thanh (Audio)</label>
             <input class="form-control" id="ls-audio" type="text" value="${escapeAttr(lesson?.audioUrl || "assets/audio/lesson-new.mp3")}" placeholder="assets/audio/lesson1.mp3" />
           </div>
 
@@ -508,7 +508,7 @@ if (sessionUser) {
           style="padding:14px;border-radius:var(--radius-md);background:var(--color-surface-subtle);border:1px solid var(--color-border);margin-bottom:16px;"
         >
           <div style="font-size:12px;font-weight:700;color:var(--color-text-muted);margin-bottom:8px;text-transform:uppercase;">
-            Mảng blanks[] tự động trích xuất
+            Danh sách từ khóa điền chỗ trống
           </div>
           <div class="flex gap-2 mb-3" id="ls-blanks-badges" style="flex-wrap:wrap;"></div>
 
@@ -801,7 +801,7 @@ if (sessionUser) {
           <h2 class="card-title">
             ${quiz ? `Biên soạn Quiz: ${escapeHtml(quiz.title)}` : "Tạo bộ đề Quiz mới"}
           </h2>
-          <p class="text-caption">Mỗi câu hỏi gồm 4 đáp án A/B/C/D, đáp án đúng &amp; bắt buộc có giải thích (<code>explanation</code>)</p>
+          <p class="text-caption">Mỗi câu hỏi gồm 4 đáp án A/B/C/D, đáp án đúng &amp; phần giải thích chi tiết</p>
         </div>
         ${
           quiz
@@ -809,7 +809,7 @@ if (sessionUser) {
                  ${
                    isArchived
                      ? `<button type="button" class="btn btn-primary btn-sm" id="btn-restore-quiz">Khôi phục</button>`
-                     : `<button type="button" class="btn btn-danger-soft btn-sm" id="btn-archive-quiz">Lưu trữ (Archive)</button>`
+                     : `<button type="button" class="btn btn-danger-soft btn-sm" id="btn-archive-quiz">Lưu trữ</button>`
                  }
                </div>`
             : ""
@@ -919,7 +919,7 @@ if (sessionUser) {
                   </div>
 
                   <div class="form-group" style="margin-bottom:0;">
-                    <label class="form-label">Giải thích đáp án (explanation) *</label>
+                    <label class="form-label">Giải thích đáp án *</label>
                     <input class="form-control q-explain" type="text" value="${escapeAttr(q.explanation)}" placeholder="Giải thích rõ vì sao đáp án này đúng..." />
                   </div>
                 </div>

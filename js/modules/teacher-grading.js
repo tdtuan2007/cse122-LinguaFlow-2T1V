@@ -120,7 +120,7 @@ if (sessionUser) {
             Chấm bài Nói / Viết &amp; Gửi Phản hồi
           </h1>
           <p>
-            Duyệt hàng đợi bài nộp của sinh viên, chọn nhanh tiêu chí Rubric, chấm điểm thang 10 và cập nhật trực tiếp lên Mock API.
+            Xem bài viết và nghe bản ghi âm của sinh viên, đánh giá nhanh theo tiêu chí Rubric, chấm điểm thang 10 và gửi nhận xét chi tiết.
           </p>
         </div>
         <div class="flex gap-2" style="flex-wrap:wrap;">
@@ -439,14 +439,14 @@ if (sessionUser) {
           <div class="form-group">
             <label class="form-label">Trạng thái sau khi lưu</label>
             <div style="padding:10px 14px;border-radius:var(--radius-md);background:var(--color-success-soft);color:var(--color-success);font-size:13px;font-weight:700;">
-              ✓ Đã chấm (graded) — Hiển thị ngay cho Sinh viên
+              ✓ Đã chấm — Hiển thị ngay cho Sinh viên
             </div>
           </div>
         </div>
 
         <div class="form-group">
           <label class="form-label" for="gr-feedback">
-            Nhận xét gửi Sinh viên (feedback) <span style="color:var(--color-danger);">*</span>
+            Nhận xét gửi Sinh viên <span style="color:var(--color-danger);">*</span>
           </label>
           <textarea
             class="form-textarea"
