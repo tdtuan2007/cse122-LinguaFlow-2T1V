@@ -93,7 +93,6 @@ if (sessionUser) {
           <div>
             <div class="kpi-label">Đang tạm khóa</div>
             <div class="kpi-value" style="color:${locked > 0 ? "var(--color-danger)" : "var(--color-success)"};">${locked}</div>
-            <div class="kpi-meta">Khóa mềm (không xóa cứng)</div>
           </div>
           <span class="kpi-icon danger">!</span>
         </article>

@@ -197,10 +197,9 @@ if (sessionUser) {
         <div>
           <div class="flex items-center gap-2" style="flex-wrap:wrap;margin-bottom:8px;">
             <span class="badge badge-amber">ADMIN CONSOLE · BTL-07</span>
-            <span class="badge badge-teal">10 THỰC THỂ DB.JSON</span>
           </div>
           <h1 class="text-h2" style="color:#fff;">Bảng điều khiển Quản trị viên — ${escapeHtml(sessionUser.name)}</h1>
-          <p>Giám sát ${totalUsers} tài khoản, ${activeTopics + activeVocab} chủ đề &amp; bộ từ vựng, ${activeListening + activeQuizzes} bài nghe &amp; Quiz toàn hệ thống LinguaFlow.</p>
+          <p>Giám sát tài khoản, hệ thống LinguaFlow.</p>
         </div>
         <div class="flex gap-2" style="flex-wrap:wrap;">
           <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-admin">Làm mới dữ liệu</button>
