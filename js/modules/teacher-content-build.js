@@ -621,7 +621,8 @@ if (sessionUser) {
           window.speechSynthesis.speak(u);
         }, 40);
 
-        showToast(`Đang đọc mẫu Transcript (${displayRate}x)...`, "success");
+        const rateLabel = Number.isInteger(displayRate) ? displayRate.toFixed(1) : String(displayRate);
+        showToast(`Đang đọc mẫu bài nghe (${rateLabel}x)...`, "success");
       } else {
         showToast("Trình duyệt không hỗ trợ đọc mẫu TTS.", "error");
       }

@@ -76,7 +76,8 @@ if (sessionUser) {
       window.speechSynthesis.speak(utter);
     }, 40);
 
-    showToast(`Đang phát âm (${displayRate}x): "${text}"`, "success");
+    const rateLabel = Number.isInteger(displayRate) ? displayRate.toFixed(1) : String(displayRate);
+    showToast(`Đang phát âm (${rateLabel}x): "${text}"`, "success");
   }
 
   const state = {

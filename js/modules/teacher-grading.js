@@ -518,10 +518,15 @@ if (sessionUser) {
             : displayRate >= 1.2
               ? Number((displayRate * 1.12).toFixed(2))
               : displayRate;
+        const rateLabel = Number.isInteger(displayRate) ? displayRate.toFixed(1) : String(displayRate);
         playBtn.textContent = "⏸ Tạm dừng";
-        showToast(`Đang phát Audio bài nộp (${displayRate}x)...`, "success");
+        showToast(`Đang phát Audio bài nộp (${rateLabel}x)...`, "success");
 
         if ("speechSynthesis" in window && sub.content) {
+          if (speakTimer) {
+            clearTimeout(speakTimer);
+            speakTimer = null;
+          }
           window.speechSynthesis.cancel();
           const voice = pickEnglishVoice();
           const u = new SpeechSynthesisUtterance(sub.content);
@@ -532,8 +537,16 @@ if (sessionUser) {
             if (activeUtterance === u) {
               stopAudioSimulation();
               const bar = document.getElementById("gr-audio-bar");
+              const timeEl = document.getElementById("gr-audio-time");
               if (bar) bar.style.width = "100%";
+              if (timeEl) timeEl.textContent = "01:00 / 01:00";
               if (playBtn) playBtn.textContent = "▶ Phát lại";
+            }
+          };
+          u.onerror = () => {
+            if (activeUtterance === u) {
+              stopAudioSimulation();
+              if (playBtn) playBtn.textContent = "▶ Phát Audio";
             }
           };
           activeUtterance = u;
