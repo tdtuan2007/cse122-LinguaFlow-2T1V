@@ -29,17 +29,54 @@ function escapeHtml(value = "") {
     .replace(/'/g, "&#39;");
 }
 
-function speakEnglish(text, rate = 0.95) {
+let activeUtterance = null;
+let speakTimer = null;
+
+function pickEnglishVoice() {
+  if (!("speechSynthesis" in window)) return null;
+  const voices = window.speechSynthesis.getVoices() || [];
+  if (voices.length === 0) return null;
+  return (
+    voices.find((v) => v.localService && /^en[-_]US$/i.test(v.lang)) ||
+    voices.find((v) => v.localService && /^en/i.test(v.lang)) ||
+    voices.find((v) => /^en[-_]US$/i.test(v.lang)) ||
+    voices.find((v) => /^en/i.test(v.lang)) ||
+    null
+  );
+}
+
+if ("speechSynthesis" in window) {
+  window.speechSynthesis.getVoices();
+  window.speechSynthesis.addEventListener?.("voiceschanged", pickEnglishVoice);
+}
+
+function speakEnglish(text, rate = 1.0) {
   if (!("speechSynthesis" in window)) {
     showToast("Trình duyệt không hỗ trợ phát âm Web Speech API.", "error");
     return;
   }
+  const displayRate = Number.isFinite(Number(rate)) ? Number(rate) : 1.0;
+  const engineRate = displayRate <= 0.8 ? Math.max(0.45, Number((displayRate * 0.65).toFixed(2))) : displayRate;
+
+  if (speakTimer) {
+    clearTimeout(speakTimer);
+    speakTimer = null;
+  }
   window.speechSynthesis.cancel();
+
+  const voice = pickEnglishVoice();
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "en-US";
-  utterance.rate = rate;
-  window.speechSynthesis.speak(utterance);
-  showToast(`Đang đọc (${rate}x): "${text}"`, "success");
+  utterance.lang = voice?.lang || "en-US";
+  if (voice) utterance.voice = voice;
+  utterance.rate = engineRate;
+  activeUtterance = utterance;
+
+  speakTimer = setTimeout(() => {
+    speakTimer = null;
+    window.speechSynthesis.speak(utterance);
+  }, 40);
+
+  showToast(`Đang đọc (${displayRate}x): "${text}"`, "success");
 }
 
 /* ==========================================================================
@@ -197,17 +234,17 @@ function renderFlashcardView() {
 
   document.getElementById("btn-speak-normal")?.addEventListener("click", (e) => {
     e.stopPropagation();
-    speakEnglish(card.word, 0.98);
+    speakEnglish(card.word, 1.0);
   });
 
   document.getElementById("btn-speak-slow")?.addEventListener("click", (e) => {
     e.stopPropagation();
-    speakEnglish(card.word, 0.72);
+    speakEnglish(card.word, 0.75);
   });
 
   document.getElementById("btn-speak-example")?.addEventListener("click", (e) => {
     e.stopPropagation();
-    speakEnglish(card.example, 0.92);
+    speakEnglish(card.example, 1.0);
   });
 
   document.getElementById("btn-fc-prev")?.addEventListener("click", () => {

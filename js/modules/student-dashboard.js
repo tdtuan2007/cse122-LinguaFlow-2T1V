@@ -16,6 +16,8 @@ import { renderAppShell } from "./layout.js";
 const sessionUser = requireRole(["student", "admin"]);
 
 if (sessionUser) {
+  const SETTINGS_KEY = "linguaflow_settings";
+
   const ICONS = {
     book: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`,
     star: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
@@ -65,6 +67,20 @@ if (sessionUser) {
     const parts = String(fullName).trim().split(/\s+/).filter(Boolean);
     if (parts.length <= 2) return fullName;
     return parts.slice(-2).join(" ");
+  }
+
+  function getDailyWordGoal() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      const goal = Number(parsed?.dailyWordGoal);
+      if (Number.isFinite(goal) && goal > 0) {
+        return Math.round(goal);
+      }
+    } catch {
+      // Ignore malformed settings JSON and fall back to default 20 words/day
+    }
+    return 20;
   }
 
   function formatDateVi(isoStr) {
@@ -270,11 +286,12 @@ if (sessionUser) {
 
   function renderDashboard() {
     const user = state.user;
+    const dailyGoal = getDailyWordGoal();
     const activeCards = state.flashcards.filter((c) => c.status !== "archived");
     const rememberedCount = activeCards.filter((c) => Boolean(c.remembered)).length;
     const reviewCount = Math.max(0, activeCards.length - rememberedCount);
     const goalPct =
-      activeCards.length > 0 ? Math.min(100, Math.round((rememberedCount / activeCards.length) * 100)) : 0;
+      dailyGoal > 0 ? Math.min(100, Math.round((rememberedCount / dailyGoal) * 100)) : 0;
 
     const avgQuiz =
       state.quizResults.length > 0
@@ -344,7 +361,7 @@ if (sessionUser) {
             <span class="showcase-tag">MỤC TIÊU NGÀY · CEFR ${escapeHtml(user.level || "B1")}</span>
             <h1 class="sd-goal-title">Chào ${escapeHtml(getShortName(user.name))}!</h1>
             <p class="sd-goal-sub">
-              Đã ghi nhớ <strong>${rememberedCount}/${activeCards.length}</strong> thẻ hoạt động · Còn <strong>${reviewCount}</strong> thẻ cần ôn lại hôm nay.
+              Mục tiêu ngày: <strong>${rememberedCount}/${dailyGoal} từ</strong> · Đã ghi nhớ <strong>${rememberedCount}/${activeCards.length}</strong> thẻ · Còn <strong>${reviewCount}</strong> thẻ cần ôn.
             </p>
             <div class="flex gap-2 mt-4" style="flex-wrap:wrap;">
               <a class="btn btn-accent btn-sm" href="student-flashcard.html">
@@ -354,7 +371,7 @@ if (sessionUser) {
             </div>
           </div>
 
-          <div class="sd-ring-wrap" aria-label="Tiến độ ghi nhớ ${goalPct}%">
+          <div class="sd-ring-wrap" aria-label="Tiến độ mục tiêu ngày ${rememberedCount}/${dailyGoal} từ (${goalPct}%)">
             <svg width="96" height="96" viewBox="0 0 96 96">
               <circle cx="48" cy="48" r="${ringRadius}" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="8" />
               <circle
@@ -372,7 +389,7 @@ if (sessionUser) {
             </svg>
             <div class="sd-ring-center">
               <strong>${goalPct}%</strong>
-              <span>Ghi nhớ</span>
+              <span>${rememberedCount}/${dailyGoal} từ</span>
             </div>
           </div>
         </div>
@@ -426,7 +443,7 @@ if (sessionUser) {
                 <h2 class="card-title" id="weekly-chart-title">Tiến độ luyện từ vựng 7 ngày gần nhất</h2>
                 <p class="text-caption">Nhấp từng ngày để xem chi tiết số từ &amp; thời lượng học</p>
               </div>
-              <span class="badge badge-teal">Mục tiêu: 20 từ/ngày</span>
+              <span class="badge badge-teal">Mục tiêu: ${dailyGoal} từ/ngày</span>
             </div>
 
             <div class="sd-bar-chart" id="sd-bar-chart" role="list">
@@ -586,6 +603,12 @@ if (sessionUser) {
       renderError(root, loadDashboard);
     }
   }
+
+  window.addEventListener("storage", (e) => {
+    if (e.key === SETTINGS_KEY) {
+      renderDashboard();
+    }
+  });
 
   loadDashboard();
 }

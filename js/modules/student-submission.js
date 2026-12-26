@@ -16,6 +16,7 @@ import { renderAppShell } from "./layout.js";
 const sessionUser = requireRole(["student", "admin"]);
 
 if (sessionUser) {
+  const SETTINGS_KEY = "linguaflow_settings";
   const TYPE_META = {
     writing: { label: "Bài Viết (Writing)", badge: "badge-teal" },
     speaking: { label: "Bài Nói (Speaking)", badge: "badge-amber" },
@@ -43,6 +44,40 @@ if (sessionUser) {
 
   let recordTimer = null;
   let previewTimer = null;
+  let speakTimer = null;
+  let activeUtterance = null;
+
+  function getDefaultSpeechRate() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      const rate = Number(parsed?.audioSpeed);
+      if (Number.isFinite(rate) && rate >= 0.5 && rate <= 2.0) {
+        return rate;
+      }
+    } catch {
+      // Ignore malformed settings JSON
+    }
+    return 1.0;
+  }
+
+  function pickEnglishVoice() {
+    if (!("speechSynthesis" in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (voices.length === 0) return null;
+    return (
+      voices.find((v) => v.localService && /^en[-_]US$/i.test(v.lang)) ||
+      voices.find((v) => v.localService && /^en/i.test(v.lang)) ||
+      voices.find((v) => /^en[-_]US$/i.test(v.lang)) ||
+      voices.find((v) => /^en/i.test(v.lang)) ||
+      null
+    );
+  }
+
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.addEventListener?.("voiceschanged", pickEnglishVoice);
+  }
 
   renderAppShell({
     role: "student",
@@ -90,6 +125,11 @@ if (sessionUser) {
       clearTimeout(previewTimer);
       previewTimer = null;
     }
+    if (speakTimer) {
+      clearTimeout(speakTimer);
+      speakTimer = null;
+    }
+    activeUtterance = null;
     state.isPlayingPreview = false;
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
@@ -108,18 +148,36 @@ if (sessionUser) {
 
     const fileName = String(audioUrl || "recording.mp3").split("/").pop();
     const spoken = String(scriptText || "").trim() || "Audio recording preview ready for submission.";
-    showToast(`Đang nghe lại tệp ${fileName}...`, "success");
+    const displayRate = getDefaultSpeechRate();
+    const engineRate = displayRate <= 0.8 ? Math.max(0.45, Number((displayRate * 0.65).toFixed(2))) : displayRate;
+    showToast(`Đang nghe lại tệp ${fileName} (${displayRate}x)...`, "success");
 
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
+      const voice = pickEnglishVoice();
       const u = new SpeechSynthesisUtterance(spoken);
-      u.lang = "en-US";
-      u.rate = 0.96;
+      u.lang = voice?.lang || "en-US";
+      if (voice) u.voice = voice;
+      u.rate = engineRate;
       u.onend = () => {
-        stopPreviewAudio();
-        renderPage();
+        if (activeUtterance === u) {
+          stopPreviewAudio();
+          renderPage();
+        }
       };
-      window.speechSynthesis.speak(u);
+      u.onerror = () => {
+        if (activeUtterance === u) {
+          stopPreviewAudio();
+          renderPage();
+        }
+      };
+      activeUtterance = u;
+      speakTimer = setTimeout(() => {
+        speakTimer = null;
+        if (state.isPlayingPreview && activeUtterance === u) {
+          window.speechSynthesis.speak(u);
+        }
+      }, 40);
     } else {
       previewTimer = setTimeout(() => {
         stopPreviewAudio();
