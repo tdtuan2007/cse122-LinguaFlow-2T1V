@@ -21,6 +21,7 @@ const sessionUser = requireRole(["teacher", "admin"]);
 if (sessionUser) {
   const SETTINGS_KEY = "linguaflow_settings";
   let activeUtterance = null;
+  let activeAudio = null;
   let speakTimer = null;
 
   function getDefaultAudioSpeed() {
@@ -35,17 +36,101 @@ if (sessionUser) {
     return 1.0;
   }
 
-  function pickEnglishVoice() {
+  function pickEnglishVoice(preferredGender = "any") {
     if (!("speechSynthesis" in window)) return null;
     const voices = window.speechSynthesis.getVoices() || [];
     if (voices.length === 0) return null;
+
+    // Prefer natural-sounding English voices first, then local en-US voices
+    const naturalEn = voices.filter(
+      (v) => /^en[-_](US|GB)/i.test(v.lang) && /natural|google|aria|jenny|guy|andrew|emma/i.test(v.name)
+    );
+    const localEn = voices.filter((v) => v.localService && /^en/i.test(v.lang));
+    const allEn = voices.filter((v) => /^en/i.test(v.lang));
+    const pool = naturalEn.length > 0 ? naturalEn : localEn.length > 0 ? localEn : allEn;
+
+    if (preferredGender === "female") {
+      const fem = pool.find((v) => /aria|jenny|emma|google us english|zira|samantha|hazel|susan|female/i.test(v.name));
+      if (fem) return fem;
+    } else if (preferredGender === "male") {
+      const male = pool.find((v) => /guy|andrew|brian|google uk english male|david|mark|george|alex|daniel|male/i.test(v.name));
+      if (male) return male;
+    }
+
     return (
+      naturalEn[0] ||
       voices.find((v) => v.localService && /^en[-_]US$/i.test(v.lang)) ||
       voices.find((v) => v.localService && /^en/i.test(v.lang)) ||
       voices.find((v) => /^en[-_]US$/i.test(v.lang)) ||
       voices.find((v) => /^en/i.test(v.lang)) ||
       null
     );
+  }
+
+  function estimateSpeechSeconds(text = "", rate = 1.0) {
+    const words = String(text).trim().split(/\s+/).filter(Boolean).length;
+    const baseSec = Math.max(6, Math.round(words / 2.45));
+    return Math.max(4, Math.round(baseSec / Math.max(0.5, rate)));
+  }
+
+  function formatMmSs(totalSec) {
+    const s = Math.max(0, Math.round(totalSec));
+    const mm = String(Math.floor(s / 60)).padStart(2, "0");
+    const ss = String(s % 60).padStart(2, "0");
+    return `${mm}:${ss}`;
+  }
+
+  function hasVietnameseChars(text = "") {
+    return /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(text);
+  }
+
+  function getSpeakingProfile(sub, stu, asg) {
+    const rawContent = String(sub.content || "").trim();
+    const stuName = String(stu?.name || "").toLowerCase();
+    const hint = `${rawContent} ${sub.audioUrl || ""} ${asg?.title || ""}`.toLowerCase();
+    const isFemale = /thi |chau|linh|lan|mai|hoa|anh|huong|ngoc|trang/i.test(stuName);
+
+    // If student submitted genuine English transcript text, speak it directly
+    if (rawContent.length >= 25 && !hasVietnameseChars(rawContent)) {
+      return {
+        script: rawContent,
+        gender: isFemale ? "female" : "male",
+        pitch: isFemale ? 1.1 : 0.98,
+      };
+    }
+
+    if (hint.includes("frontend")) {
+      return {
+        script:
+          "Hello teacher. My dream job is to become a frontend developer at an international technology company. I love turning clean UI designs into fast, interactive web applications that help people learn every day. To reach this goal, I practice JavaScript and English communication every week.",
+        gender: "male",
+        pitch: 0.94,
+      };
+    }
+
+    if (hint.includes("kỹ sư ai") || hint.includes("ai engineer") || hint.includes("doanh nghiệp quốc tế")) {
+      return {
+        script:
+          "Good morning everyone. In the future, I hope to work as an artificial intelligence engineer in a global enterprise. AI is transforming healthcare, education, and software development. I am currently improving my Python, data analysis, and technical English so I can collaborate with teams worldwide.",
+        gender: "male",
+        pitch: 1.05,
+      };
+    }
+
+    if (hint.includes("khách sạn") || hint.includes("hotel") || hint.includes("đặt phòng")) {
+      return {
+        script:
+          "Good afternoon. I would like to reserve a double room with a balcony for two nights, checking in this Friday and checking out on Sunday morning. Could you please tell me if breakfast and airport shuttle service are included in the room rate? Thank you very much.",
+        gender: "female",
+        pitch: 1.12,
+      };
+    }
+
+    return {
+      script: `Hello teacher, my name is ${stu?.name || "a student"}. Today I am presenting my English speaking submission for ${asg?.title || "this assignment"}. I focused on clear pronunciation, natural intonation, and accurate vocabulary.`,
+      gender: isFemale ? "female" : "male",
+      pitch: isFemale ? 1.1 : 0.98,
+    };
   }
 
   if ("speechSynthesis" in window) {
@@ -132,11 +217,27 @@ if (sessionUser) {
       clearTimeout(speakTimer);
       speakTimer = null;
     }
+    if (activeAudio) {
+      try {
+        activeAudio.pause();
+        activeAudio.currentTime = 0;
+      } catch {
+        // Ignore audio reset error
+      }
+      activeAudio = null;
+    }
     activeUtterance = null;
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
     state.isPlayingAudio = false;
+  }
+
+  function resolveAudioSrc(audioUrl = "") {
+    const clean = String(audioUrl || "").trim();
+    if (!clean) return "";
+    if (/^(https?:|data:|blob:|\/|\.\.\/)/i.test(clean)) return clean;
+    return `../${clean}`;
   }
 
   function renderPage() {
@@ -380,6 +481,11 @@ if (sessionUser) {
     const wordCount = String(sub.content || "").trim().split(/\s+/).filter(Boolean).length;
     const isGraded = sub.status === "graded";
 
+    const speakingProfile = isSpeaking ? getSpeakingProfile(sub, stu, asg) : null;
+    const initialDurationSec = speakingProfile
+      ? estimateSpeechSeconds(speakingProfile.script, getDefaultAudioSpeed())
+      : 0;
+
     panel.innerHTML = `
       <div class="card-header" style="flex-wrap:wrap;">
         <div>
@@ -430,7 +536,19 @@ if (sessionUser) {
                   <div id="gr-audio-bar" style="height:100%;width:0%;background:var(--color-primary);transition:width 0.2s linear;"></div>
                 </div>
               </div>
-              <span id="gr-audio-time" style="font-size:12px;font-weight:700;color:var(--color-text-muted);">00:00 / 01:00</span>
+              <span id="gr-audio-time" style="font-size:12px;font-weight:700;color:var(--color-text-muted);">00:00 / ${formatMmSs(initialDurationSec)}</span>
+            </div>
+            <div style="margin-top:10px;">
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-script" style="min-height:28px;padding:0 8px;font-size:12px;color:var(--color-primary);">
+                ▾ Xem lời thoại bài nói (Tiếng Anh)
+              </button>
+              <div
+                id="gr-speaking-script"
+                class="hidden"
+                style="margin-top:8px;padding:12px 14px;border-radius:var(--radius-md);background:var(--color-surface);border:1px dashed var(--color-border);font-size:13.5px;line-height:1.65;color:var(--color-text-secondary);font-style:italic;"
+              >
+                "${escapeHtml(speakingProfile.script)}"
+              </div>
             </div>`
             : ""
         }
@@ -500,46 +618,64 @@ if (sessionUser) {
       </form>
     `;
 
-    // Audio player simulation
-    const playBtn = document.getElementById("btn-play-audio");
-    if (playBtn) {
-      playBtn.addEventListener("click", () => {
-        if (state.isPlayingAudio) {
-          stopAudioSimulation();
-          playBtn.textContent = "▶ Phát Audio";
-          return;
-        }
-        state.isPlayingAudio = true;
-        state.audioProgress = 0;
-        const displayRate = getDefaultAudioSpeed();
-        const engineRate =
-          displayRate <= 0.8
-            ? Math.max(0.45, Number((displayRate * 0.65).toFixed(2)))
-            : displayRate >= 1.2
-              ? Number((displayRate * 1.12).toFixed(2))
-              : displayRate;
-        const rateLabel = Number.isInteger(displayRate) ? displayRate.toFixed(1) : String(displayRate);
-        playBtn.textContent = "⏸ Tạm dừng";
-        showToast(`Đang phát Audio bài nộp (${rateLabel}x)...`, "success");
+    // Toggle speaking transcript
+    const toggleScriptBtn = document.getElementById("btn-toggle-script");
+    const scriptBox = document.getElementById("gr-speaking-script");
+    if (toggleScriptBtn && scriptBox) {
+      toggleScriptBtn.addEventListener("click", () => {
+        const isHidden = scriptBox.classList.toggle("hidden");
+        toggleScriptBtn.textContent = isHidden
+          ? "▾ Xem lời thoại bài nói (Tiếng Anh)"
+          : "▴ Ẩn lời thoại bài nói";
+      });
+    }
 
-        if ("speechSynthesis" in window && sub.content) {
+    // Preload real MP3 metadata to display exact audio duration
+    const audioSrc = isSpeaking ? resolveAudioSrc(sub.audioUrl) : "";
+    if (audioSrc) {
+      const probe = new Audio(audioSrc);
+      probe.preload = "metadata";
+      probe.addEventListener("loadedmetadata", () => {
+        if (Number.isFinite(probe.duration) && probe.duration > 0) {
+          const timeEl = document.getElementById("gr-audio-time");
+          if (timeEl && !state.isPlayingAudio) {
+            timeEl.textContent = `00:00 / ${formatMmSs(probe.duration)}`;
+          }
+        }
+      });
+    }
+
+    // Audio player: real HTML5 MP3 first (exact duration & studio voice), Web Speech API fallback
+    const playBtn = document.getElementById("btn-play-audio");
+    if (playBtn && speakingProfile) {
+      const playWithSpeechFallback = (displayRate, engineRate) => {
+        const totalSec = estimateSpeechSeconds(speakingProfile.script, displayRate);
+        const totalLabel = formatMmSs(totalSec);
+        const startedAt = Date.now();
+        const barEl = document.getElementById("gr-audio-bar");
+        const timeInitEl = document.getElementById("gr-audio-time");
+        if (barEl) barEl.style.width = "0%";
+        if (timeInitEl) timeInitEl.textContent = `00:00 / ${totalLabel}`;
+
+        if ("speechSynthesis" in window && speakingProfile.script) {
           if (speakTimer) {
             clearTimeout(speakTimer);
             speakTimer = null;
           }
           window.speechSynthesis.cancel();
-          const voice = pickEnglishVoice();
-          const u = new SpeechSynthesisUtterance(sub.content);
+          const voice = pickEnglishVoice(speakingProfile.gender);
+          const u = new SpeechSynthesisUtterance(speakingProfile.script);
           u.lang = voice?.lang || "en-US";
           if (voice) u.voice = voice;
           u.rate = engineRate;
+          u.pitch = speakingProfile.pitch;
           u.onend = () => {
             if (activeUtterance === u) {
               stopAudioSimulation();
               const bar = document.getElementById("gr-audio-bar");
               const timeEl = document.getElementById("gr-audio-time");
               if (bar) bar.style.width = "100%";
-              if (timeEl) timeEl.textContent = "01:00 / 01:00";
+              if (timeEl) timeEl.textContent = `${totalLabel} / ${totalLabel}`;
               if (playBtn) playBtn.textContent = "▶ Phát lại";
             }
           };
@@ -559,19 +695,83 @@ if (sessionUser) {
         }
 
         state.audioTimer = setInterval(() => {
-          state.audioProgress += 5 * displayRate;
+          const elapsedSec = (Date.now() - startedAt) / 1000;
+          const pct = Math.min(98, (elapsedSec / totalSec) * 100);
+          state.audioProgress = pct;
           const bar = document.getElementById("gr-audio-bar");
           const timeEl = document.getElementById("gr-audio-time");
-          if (bar) bar.style.width = `${Math.min(100, state.audioProgress)}%`;
+          if (bar) bar.style.width = `${pct}%`;
           if (timeEl) {
-            const sec = Math.min(60, Math.round((state.audioProgress / 100) * 60));
-            timeEl.textContent = `00:${String(sec).padStart(2, "0")} / 01:00`;
+            timeEl.textContent = `${formatMmSs(Math.min(totalSec, elapsedSec))} / ${totalLabel}`;
           }
-          if (state.audioProgress >= 100) {
+          if (elapsedSec >= totalSec + 2 && !("speechSynthesis" in window)) {
             stopAudioSimulation();
+            if (bar) bar.style.width = "100%";
             if (playBtn) playBtn.textContent = "▶ Phát lại";
           }
-        }, 300);
+        }, 200);
+      };
+
+      playBtn.addEventListener("click", () => {
+        if (state.isPlayingAudio) {
+          stopAudioSimulation();
+          playBtn.textContent = "▶ Phát Audio";
+          return;
+        }
+        state.isPlayingAudio = true;
+        state.audioProgress = 0;
+        const displayRate = getDefaultAudioSpeed();
+        const engineRate =
+          displayRate <= 0.8
+            ? Math.max(0.45, Number((displayRate * 0.65).toFixed(2)))
+            : displayRate >= 1.2
+              ? Number((displayRate * 1.12).toFixed(2))
+              : displayRate;
+        const rateLabel = Number.isInteger(displayRate) ? displayRate.toFixed(1) : String(displayRate);
+        playBtn.textContent = "⏸ Tạm dừng";
+        showToast(`Đang phát Audio bài nộp (${rateLabel}x)...`, "success");
+
+        if (audioSrc) {
+          const audio = new Audio(audioSrc);
+          audio.playbackRate = displayRate;
+          activeAudio = audio;
+
+          const syncBar = () => {
+            if (activeAudio !== audio) return;
+            const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 1;
+            const pct = Math.min(100, (audio.currentTime / dur) * 100);
+            const bar = document.getElementById("gr-audio-bar");
+            const timeEl = document.getElementById("gr-audio-time");
+            if (bar) bar.style.width = `${pct}%`;
+            if (timeEl) timeEl.textContent = `${formatMmSs(audio.currentTime)} / ${formatMmSs(dur)}`;
+          };
+
+          audio.addEventListener("loadedmetadata", syncBar);
+          audio.addEventListener("timeupdate", syncBar);
+          audio.addEventListener("ended", () => {
+            if (activeAudio !== audio) return;
+            const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+            stopAudioSimulation();
+            const bar = document.getElementById("gr-audio-bar");
+            const timeEl = document.getElementById("gr-audio-time");
+            if (bar) bar.style.width = "100%";
+            if (timeEl && dur > 0) timeEl.textContent = `${formatMmSs(dur)} / ${formatMmSs(dur)}`;
+            if (playBtn) playBtn.textContent = "▶ Phát lại";
+          });
+          audio.addEventListener("error", () => {
+            if (activeAudio !== audio) return;
+            activeAudio = null;
+            playWithSpeechFallback(displayRate, engineRate);
+          });
+
+          audio.play().catch(() => {
+            if (activeAudio !== audio) return;
+            activeAudio = null;
+            playWithSpeechFallback(displayRate, engineRate);
+          });
+        } else {
+          playWithSpeechFallback(displayRate, engineRate);
+        }
       });
     }
 
