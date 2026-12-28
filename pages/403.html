@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>403 — Không có quyền truy cập | LinguaFlow</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+</head>
+<body>
+  <div class="error-page">
+    <header class="public-header">
+      <div class="public-header-inner">
+        <a class="sidebar-brand" style="border:none;padding:0;height:auto;" href="../index.html">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          </span>
+          <span>LinguaFlow</span>
+        </a>
+        <a class="btn btn-secondary btn-sm" id="header-home-link" href="../index.html">Về trang chủ</a>
+      </div>
+    </header>
+
+    <main class="error-page-main">
+      <section class="error-card" aria-labelledby="err-403-title">
+        <div class="kpi-icon danger" style="display:flex;width:64px;height:64px;border-radius:18px;margin:0 auto 16px;">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <line x1="9" y1="9" x2="15" y2="15"/>
+            <line x1="15" y1="9" x2="9" y2="15"/>
+          </svg>
+        </div>
+
+        <span class="badge badge-danger" style="margin-bottom:10px;">LỖI PHÂN QUYỀN · ROUTE GUARD</span>
+        <div class="error-code" style="color:var(--color-danger);">403</div>
+        <h1 class="text-h2" id="err-403-title" style="margin-bottom:10px;">Không có quyền truy cập</h1>
+        <p class="text-body text-muted" id="err-403-desc" style="margin-bottom:24px;">
+          Tài khoản hiện tại không được cấp quyền mở khu vực này. Vui lòng quay lại bảng điều khiển phù hợp với vai trò của bạn hoặc đăng nhập bằng tài khoản khác.
+        </p>
+
+        <div class="flex gap-3" style="justify-content:center;flex-wrap:wrap;">
+          <a class="btn btn-primary" id="btn-back-home" href="../index.html">← Quay về bảng điều khiển</a>
+          <a class="btn btn-secondary" href="login.html">Đăng nhập tài khoản khác</a>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    import { getCurrentUser } from "../js/main.js";
+    import { initTheme } from "../js/modules/layout.js";
+
+    initTheme();
+    const user = getCurrentUser();
+    const homeMap = {
+      student: "student-dashboard.html",
+      teacher: "teacher-dashboard.html",
+      admin: "admin-dashboard.html",
+    };
+    const roleNames = {
+      student: "Sinh viên",
+      teacher: "Giảng viên",
+      admin: "Quản trị viên",
+    };
+
+    const targetHref = user && homeMap[user.role] ? homeMap[user.role] : "../index.html";
+    document.getElementById("btn-back-home").href = targetHref;
+    document.getElementById("header-home-link").href = targetHref;
+
+    if (user && roleNames[user.role]) {
+      document.getElementById("err-403-desc").textContent =
+        `Tài khoản "${user.name}" (${roleNames[user.role]}) không có quyền truy cập khu vực này. Vui lòng quay lại trang làm việc đúng phân hệ của bạn.`;
+    }
+  </script>
+</body>
+</html>

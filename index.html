@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinguaFlow — Học Tiếng Anh trực quan cho sinh viên</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+</head>
+<body>
+  <div id="public-header"></div>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="landing-hero" aria-labelledby="hero-heading">
+      <div class="container">
+        <div class="landing-hero-grid">
+          <div class="landing-hero-copy">
+            <span class="badge badge-teal landing-eyebrow">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+              </svg>
+              HỆ THỐNG HỌC TIẾNG ANH HỌC THUẬT · CSE122
+            </span>
+
+            <h1 class="landing-hero-title" id="hero-heading">
+              Học tiếng Anh trực quan với lộ trình lặp lại ghi nhớ sâu gấp 3 lần
+            </h1>
+
+            <p class="landing-hero-desc">
+              Kết hợp Flashcard 2 mặt kèm phiên âm IPA chuẩn, luyện nghe điền từ có Transcript đối chiếu,
+              Quiz chấm điểm giải thích từng lỗi sai và nộp bài nhận nhận xét trực tiếp từ Giảng viên.
+            </p>
+
+            <div class="landing-hero-cta">
+              <a class="btn btn-primary" href="pages/register.html">
+                Bắt đầu học miễn phí
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
+              </a>
+              <a class="btn btn-accent" href="pages/visitor-preview.html">
+                Học thử không cần đăng nhập
+              </a>
+            </div>
+
+            <div class="landing-metrics" aria-label="Thống kê học liệu nổi bật">
+              <div class="landing-metric">
+                <strong id="metric-topics-count">6 Chủ đề</strong>
+                <span>Gia đình · Công việc · Du lịch · IT...</span>
+              </div>
+              <div class="landing-metric">
+                <strong>A2 → C1</strong>
+                <span>Phân cấp chuẩn khung CEFR</span>
+              </div>
+              <div class="landing-metric">
+                <strong id="metric-cards-count" class="landing-metric-amber">100% IPA</strong>
+                <span>Phát âm &amp; câu ví dụ ngữ cảnh</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive Hero Showcase Card -->
+          <div class="landing-showcase" aria-label="Thẻ học liệu minh họa">
+            <div class="showcase-card">
+              <div class="showcase-card-top">
+                <span class="showcase-tag">B2 · GIÁO DỤC &amp; HỌC THUẬT</span>
+                <button
+                  type="button"
+                  class="showcase-audio-btn"
+                  id="hero-speak-btn"
+                  title="Nghe phát âm từ accomplish"
+                  aria-label="Nghe phát âm từ accomplish"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                  </svg>
+                </button>
+              </div>
+
+              <div class="showcase-word">accomplish</div>
+              <div class="showcase-ipa ipa-text">/əˈkʌm.plɪʃ/ · verb</div>
+              <div class="showcase-meaning">Hoàn thành, đạt được mục tiêu đề ra.</div>
+              <p class="showcase-example">“She accomplished her goal of passing IELTS.”</p>
+            </div>
+
+            <div class="showcase-mini-grid">
+              <div class="showcase-mini-card showcase-mini-amber">
+                <span class="kpi-icon amber" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2c.5 3.5-2 5.5-2 8.5a4 4 0 0 0 8 0c0-3-2-5.5-4-8.5z" />
+                    <path d="M12 14a2 2 0 0 0 2-2" />
+                  </svg>
+                </span>
+                <div>
+                  <strong>Chuỗi 15 ngày</strong>
+                  <p class="text-caption">Theo dõi Streak mỗi ngày</p>
+                </div>
+              </div>
+
+              <div class="showcase-mini-card">
+                <span class="kpi-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+                    <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+                  </svg>
+                </span>
+                <div>
+                  <strong>Điền từ nghe</strong>
+                  <p class="text-caption">Bật/tắt Transcript 2 chiều</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 Visual Knowledge Delivery Highlights (Mục 11) -->
+    <section class="landing-section" id="highlights" aria-labelledby="highlights-title">
+      <div class="container">
+        <div class="section-heading">
+          <span class="section-kicker">4 ĐIỂM NHẤN TRUYỀN ĐẠT KIẾN THỨC TRỰC QUAN</span>
+          <h2 class="text-h2" id="highlights-title">Thiết kế tối ưu cho tiếp thu tự nhiên và phản hồi tức thì</h2>
+        </div>
+
+        <div class="kpi-grid highlights-grid">
+          <article class="card highlight-card">
+            <span class="kpi-icon" aria-hidden="true">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                <polyline points="2 12 12 17 22 12" />
+                <polyline points="2 17 12 22 22 17" />
+              </svg>
+            </span>
+            <h3 class="text-h3">Flashcard 2 mặt &amp; IPA</h3>
+            <p class="text-body text-muted">
+              Lật thẻ 3D mượt mà, phát âm chuẩn tiếng Anh, câu ví dụ ngữ cảnh và đánh dấu Ghi nhớ / Cần ôn khoa học.
+            </p>
+            <a class="highlight-link" href="pages/visitor-preview.html#flashcard">Học thử thẻ mẫu →</a>
+          </article>
+
+          <article class="card highlight-card">
+            <span class="kpi-icon info" aria-hidden="true">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+                <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+              </svg>
+            </span>
+            <h3 class="text-h3">Luyện nghe điền từ + Transcript</h3>
+            <p class="text-body text-muted">
+              Audio phân cấp A2–B2, bài tập điền từ vào chỗ trống (blanks) kèm chế độ bật/tắt Transcript đối chiếu từng câu.
+            </p>
+            <a class="highlight-link highlight-link-info" href="pages/register.html">Đăng ký luyện nghe →</a>
+          </article>
+
+          <article class="card highlight-card">
+            <span class="kpi-icon amber" aria-hidden="true">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+            </span>
+            <h3 class="text-h3">Quiz chấm ngay giải thích sai</h3>
+            <p class="text-body text-muted">
+              Trắc nghiệm ngữ pháp &amp; từ vựng chấm điểm tức thì, chỉ rõ nguyên nhân đúng/sai ngay bên dưới mỗi đáp án.
+            </p>
+            <a class="highlight-link highlight-link-amber" href="pages/visitor-preview.html#quiz">Làm thử Quiz ngay →</a>
+          </article>
+
+          <article class="card highlight-card">
+            <span class="kpi-icon success" aria-hidden="true">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="20" x2="18" y2="10" />
+                <line x1="12" y1="20" x2="12" y2="4" />
+                <line x1="6" y1="20" x2="6" y2="14" />
+              </svg>
+            </span>
+            <h3 class="text-h3">Tiến độ 7 ngày &amp; Chuỗi Streak</h3>
+            <p class="text-body text-muted">
+              Biểu đồ số từ đã học, điểm Quiz trung bình, chuỗi ngày học liên tiếp và nhận xét chấm bài từ Giảng viên.
+            </p>
+            <a class="highlight-link highlight-link-success" href="pages/register.html">Tạo tài khoản SV →</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Topics & Vocab Sets Catalog (Dynamic from db.json via api.getAll) -->
+    <section class="landing-section" id="topics" aria-labelledby="topics-title">
+      <div class="container">
+        <div class="section-heading">
+          <span class="section-kicker">KHO HỌC LIỆU PHÂN CẤP CEFR</span>
+          <h2 class="text-h2" id="topics-title">Chủ đề &amp; Bộ từ vựng sẵn có</h2>
+          <p class="text-body text-muted">
+            Lọc nhanh theo cấp độ đầu vào A2, B1, B2 để xem trước nội dung khóa học trước khi đăng ký.
+          </p>
+        </div>
+
+        <div class="filter-bar">
+          <div class="chip-group" id="level-filter-group" role="group" aria-label="Lọc theo cấp độ CEFR">
+            <button type="button" class="chip active" data-level="ALL">Tất cả cấp độ</button>
+            <button type="button" class="chip" data-level="A2">A2 · Sơ cấp</button>
+            <button type="button" class="chip" data-level="B1">B1 · Trung cấp</button>
+            <button type="button" class="chip" data-level="B2">B2 · Trung cao cấp</button>
+          </div>
+          <span class="badge badge-neutral" id="topics-result-count">Đang tải...</span>
+        </div>
+
+        <div id="topics-container" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- Final Call-to-Action Strip -->
+    <section class="landing-section">
+      <div class="container">
+        <div class="hero-banner landing-cta-strip">
+          <div>
+            <h2 class="text-h2">Sẵn sàng nâng cấp vốn Tiếng Anh mỗi ngày?</h2>
+            <p class="text-body">
+              Tạo tài khoản miễn phí để lưu tiến độ học tập, mở khóa trọn bộ bài nghe có Transcript và nhận chấm bài từ Giảng viên.
+            </p>
+          </div>
+          <div class="landing-cta-actions">
+            <a class="btn btn-accent" href="pages/register.html">Đăng ký miễn phí</a>
+            <a class="btn btn-secondary" href="pages/visitor-preview.html">Học thử ngay</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="site-footer-grid">
+        <div class="site-footer-brand">
+          <a class="sidebar-brand" style="border:none;padding:0;height:auto;" href="index.html">
+            <span class="brand-mark" aria-hidden="true">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+              </svg>
+            </span>
+            <span>LinguaFlow</span>
+          </a>
+          <p class="text-caption mt-2">
+            Đồ án môn Phát triển ứng dụng Web cơ bản — <strong>CSE122-67ANM01</strong> · BTL-07.<br />
+            Thực hiện bởi <strong>Nhóm 2T1V</strong>: Nguyễn Hoàng Tùng (SV1), Nguyễn Đình Vũ (SV2), Trịnh Đình Tuấn (SV3).
+          </p>
+        </div>
+
+        <div class="site-footer-links">
+          <h4>Điều hướng nhanh</h4>
+          <a href="index.html">Trang chủ</a>
+          <a href="pages/visitor-preview.html">Học thử miễn phí</a>
+          <a href="pages/register.html">Đăng ký tài khoản</a>
+          <a href="pages/login.html">Đăng nhập hệ thống</a>
+        </div>
+
+        <div class="site-footer-links">
+          <h4>Phân hệ học tập</h4>
+          <a href="pages/visitor-preview.html#flashcard">Flashcard 2 mặt IPA</a>
+          <a href="pages/visitor-preview.html#quiz">Quiz giải thích tức thì</a>
+          <a href="pages/student-dashboard.html">Dashboard Sinh viên</a>
+          <a href="pages/settings.html">Cài đặt giao diện</a>
+        </div>
+      </div>
+
+      <div class="site-footer-bottom">
+        <span>© 2026 LinguaFlow · Nhóm 2T1V (CSE122-67ANM01)</span>
+        <span>Education Teal Design System · HTML5 / CSS3 / Vanilla JS</span>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="js/modules/index.js"></script>
+</body>
+</html>

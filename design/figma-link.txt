@@ -1,0 +1,3 @@
+# LinguaFlow - Nhóm 2T1V (CSE122-67ANM01)
+# Liên kết thiết kế Figma chính thức (đã mở quyền Anyone with the link -> Can view) — Hoàn thiện TASK-02:
+FIGMA_URL=https://www.figma.com/design/pVTm83DFs2SxKKpZPptU0V/LinguaFlow-UI-UX

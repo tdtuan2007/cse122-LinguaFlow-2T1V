@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Học thử miễn phí — LinguaFlow</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+</head>
+<body>
+  <div id="public-header"></div>
+
+  <main class="preview-page">
+    <div class="container">
+      <!-- Intro Hero Banner -->
+      <section class="hero-banner" aria-labelledby="preview-title">
+        <div>
+          <span class="badge badge-amber" style="margin-bottom:10px;">CHẾ ĐỘ KHÁCH · KHÔNG CẦN ĐĂNG NHẬP</span>
+          <h1 class="text-h2" id="preview-title">Học thử Flashcard 2 mặt IPA &amp; Quiz giải thích ngay</h1>
+          <p class="text-body">
+            Trải nghiệm trực tiếp 2 điểm nhấn truyền đạt kiến thức cốt lõi của LinguaFlow với dữ liệu học liệu thật trước khi tạo tài khoản.
+          </p>
+        </div>
+        <div class="landing-cta-actions">
+          <a class="btn btn-accent" href="register.html">Đăng ký lưu tiến độ</a>
+          <a class="btn btn-secondary" href="../index.html">← Về trang chủ</a>
+        </div>
+      </section>
+
+      <!-- Tab Switcher -->
+      <div class="preview-tabs" role="tablist" aria-label="Chế độ học thử">
+        <button
+          type="button"
+          class="preview-tab active"
+          role="tab"
+          id="tab-btn-flashcard"
+          aria-selected="true"
+          aria-controls="panel-flashcard"
+          data-tab="flashcard"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12 2 2 7 12 12 22 7 12 2" />
+            <polyline points="2 12 12 17 22 12" />
+            <polyline points="2 17 12 22 22 17" />
+          </svg>
+          <span>Tab 1 · Học thử Flashcard 2 mặt 3D</span>
+        </button>
+
+        <button
+          type="button"
+          class="preview-tab"
+          role="tab"
+          id="tab-btn-quiz"
+          aria-selected="false"
+          aria-controls="panel-quiz"
+          data-tab="quiz"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="3" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+          <span>Tab 2 · Làm thử Quiz mẫu chấm ngay</span>
+        </button>
+      </div>
+
+      <!-- Tab 1: Flashcard Preview -->
+      <section
+        id="panel-flashcard"
+        class="preview-panel"
+        role="tabpanel"
+        aria-labelledby="tab-btn-flashcard"
+      >
+        <div id="flashcard-preview-root" aria-live="polite"></div>
+      </section>
+
+      <!-- Tab 2: Quiz Preview -->
+      <section
+        id="panel-quiz"
+        class="preview-panel hidden"
+        role="tabpanel"
+        aria-labelledby="tab-btn-quiz"
+      >
+        <div id="quiz-preview-root" aria-live="polite"></div>
+      </section>
+
+      <!-- Bottom Register CTA Banner -->
+      <section class="card preview-cta-card" aria-labelledby="cta-register-title">
+        <div class="preview-cta-copy">
+          <span class="badge badge-teal">MỞ KHÓA TOÀN BỘ HỌC LIỆU</span>
+          <h2 class="text-h3 mt-2" id="cta-register-title">
+            Thích cách học trực quan này? Tạo tài khoản miễn phí để lưu chuỗi Streak!
+          </h2>
+          <p class="text-body text-muted mt-2">
+            Tài khoản Sinh viên mở khóa trọn bộ 6 chủ đề, luyện nghe điền từ có Transcript, làm đầy đủ bộ Quiz chấm điểm và nộp bài nhận nhận xét từ Giảng viên.
+          </p>
+        </div>
+        <div class="preview-cta-actions">
+          <a class="btn btn-primary" href="register.html">Đăng ký học chính thức →</a>
+          <a class="btn btn-secondary" href="login.html">Đã có tài khoản? Đăng nhập</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="site-footer-bottom" style="border-top:none;padding-top:0;">
+        <span>© 2026 LinguaFlow · Nhóm 2T1V (CSE122-67ANM01)</span>
+        <div class="flex gap-4">
+          <a href="../index.html">Trang chủ</a>
+          <a href="register.html">Đăng ký</a>
+          <a href="login.html">Đăng nhập</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="../js/modules/visitor-preview.js"></script>
+</body>
+</html>
