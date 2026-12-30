@@ -19,6 +19,7 @@ const sessionUser = requireRole(["student", "admin"]);
 
 if (sessionUser) {
   const SETTINGS_KEY = "linguaflow_settings";
+  const AI_NOTES_STORAGE_KEY = "linguaflow_ai_vocab_notes";
 
   const STUDY_TIPS = {
     noun: "Danh từ: hãy đặt cụm danh từ với tính từ hoặc động từ quen thuộc (collocation) để nhớ lâu.",
@@ -321,6 +322,42 @@ if (sessionUser) {
     },
   };
 
+  function loadSavedAiNotes() {
+    try {
+      const raw = localStorage.getItem(AI_NOTES_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function persistAiNoteToStorage(cardId, payload) {
+    try {
+      const all = loadSavedAiNotes();
+      all[String(cardId)] = payload;
+      localStorage.setItem(AI_NOTES_STORAGE_KEY, JSON.stringify(all));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  function getSavedAiNoteForCard(card) {
+    if (!card) return null;
+    const stored = loadSavedAiNotes()[String(card.id)];
+    if (stored) return stored;
+    if (card.aiNote || (Array.isArray(card.aiSynonyms) && card.aiSynonyms.length > 0)) {
+      return {
+        example: card.example || "",
+        usageNote: card.aiNote || "",
+        synonyms: Array.isArray(card.aiSynonyms) ? card.aiSynonyms : [],
+        contextLabel: card.aiContext || "",
+        savedAt: card.updatedAt || "",
+      };
+    }
+    return null;
+  }
+
   const state = {
     user: sessionUser,
     topics: [],
@@ -332,14 +369,19 @@ if (sessionUser) {
     currentIndex: 0,
     isFlipped: false,
     isSaving: false,
-    // AI-1 Contextual Vocabulary Assistant state
+    // AI-1 Contextual Vocabulary Assistant (7-step UX state machine)
     ai: {
       cardId: null,
       context: "communication", // communication | academic | work
       situation: "",
       validationError: "",
-      step: "input", // input | validation_error | processing | result
+      step: "input", // input | validation_error | processing | result | editing | saved | rejected
       result: null,
+      editExampleDraft: "",
+      editNoteDraft: "",
+      editError: "",
+      isSavingAi: false,
+      rejectedNotice: "",
     },
   };
 
@@ -469,6 +511,11 @@ if (sessionUser) {
     state.ai.validationError = "";
     state.ai.step = "input";
     state.ai.result = null;
+    state.ai.editExampleDraft = "";
+    state.ai.editNoteDraft = "";
+    state.ai.editError = "";
+    state.ai.isSavingAi = false;
+    state.ai.rejectedNotice = "";
   }
 
   function ensureAiSyncedToCard(card) {
@@ -502,6 +549,7 @@ if (sessionUser) {
       usageNote = ctxData.usageNote;
       synonyms = [...curated.synonyms];
     } else {
+      // Rule-based fallback by partOfSpeech + contextKey
       if (pos === "verb") {
         const templates = {
           communication: [
@@ -571,6 +619,7 @@ if (sessionUser) {
       }
     }
 
+    // Adapt Example #2 when learner provides an optional custom situation
     if (trimmedSit) {
       const sitLower = trimmedSit.toLowerCase();
       let sitEn = "this target scenario";
@@ -630,7 +679,7 @@ if (sessionUser) {
     }
     const raw = String(rawSituation ?? "");
     if (raw.length === 0) {
-      return "";
+      return ""; // Custom situation is optional
     }
     const trimmed = raw.trim();
     const alphaNumChars = trimmed.match(/[a-zA-Z0-9À-ỹ]/g) || [];
@@ -646,6 +695,7 @@ if (sessionUser) {
       state.ai.validationError = errMsg;
       state.ai.step = "validation_error";
       state.ai.result = null;
+      state.ai.rejectedNotice = "";
       showToast("Vui lòng kiểm tra lại tình huống tùy chọn trước khi chạy AI.", "error");
       renderWorkspace();
       document.getElementById("sf-ai-situation")?.focus();
@@ -658,6 +708,8 @@ if (sessionUser) {
     }
 
     state.ai.validationError = "";
+    state.ai.editError = "";
+    state.ai.rejectedNotice = "";
     state.ai.step = "processing";
     renderWorkspace();
 
@@ -676,6 +728,65 @@ if (sessionUser) {
       state.ai.step = "result";
       renderWorkspace();
     }, 520);
+  }
+
+  async function saveAiSuggestionToCard(card, exampleText, usageNoteText, synonymsList, contextLabel) {
+    if (!card || state.ai.isSavingAi) return;
+    state.ai.isSavingAi = true;
+    renderWorkspace();
+
+    const savedPayload = {
+      example: exampleText.trim(),
+      usageNote: usageNoteText.trim(),
+      synonyms: synonymsList,
+      contextLabel,
+      savedAt: new Date().toISOString(),
+    };
+
+    try {
+      const updated = await api.update("flashcards", card.id, {
+        example: savedPayload.example,
+        aiNote: savedPayload.usageNote,
+        aiSynonyms: savedPayload.synonyms,
+        aiContext: savedPayload.contextLabel,
+      });
+
+      persistAiNoteToStorage(card.id, savedPayload);
+
+      const idxInAll = state.allCards.findIndex((c) => String(c.id) === String(card.id));
+      if (idxInAll !== -1) {
+        state.allCards[idxInAll] = {
+          ...state.allCards[idxInAll],
+          ...(updated || {}),
+          example: savedPayload.example,
+          aiNote: savedPayload.usageNote,
+          aiSynonyms: savedPayload.synonyms,
+          aiContext: savedPayload.contextLabel,
+        };
+      }
+
+      state.ai.step = "saved";
+      state.ai.editError = "";
+      showToast(`Đã lưu ví dụ & ghi chú AI (${contextLabel}) cho thẻ "${card.word}"!`, "success");
+    } catch (err) {
+      console.error("Failed to save AI vocabulary note:", err);
+      persistAiNoteToStorage(card.id, savedPayload);
+      const idxInAll = state.allCards.findIndex((c) => String(c.id) === String(card.id));
+      if (idxInAll !== -1) {
+        state.allCards[idxInAll] = {
+          ...state.allCards[idxInAll],
+          example: savedPayload.example,
+          aiNote: savedPayload.usageNote,
+          aiSynonyms: savedPayload.synonyms,
+          aiContext: savedPayload.contextLabel,
+        };
+      }
+      state.ai.step = "saved";
+      showToast(`Đã lưu ghi chú AI vào LocalStorage cho thẻ "${card.word}"!`, "success");
+    } finally {
+      state.ai.isSavingAi = false;
+      renderWorkspace();
+    }
   }
 
   function shuffleDeck() {
@@ -710,6 +821,7 @@ if (sessionUser) {
         };
       }
 
+      // Sync user's learnedCount in db/LocalStorage when flipping false -> true
       if (!prevRemembered && remembered) {
         const nextCount = (Number(state.user.learnedCount) || 0) + 1;
         const updatedUser = await api.update("users", state.user.id, { learnedCount: nextCount });
@@ -724,6 +836,7 @@ if (sessionUser) {
         "success"
       );
 
+      // Advance smoothly to next card in filtered deck
       const nextCards = getFilteredCards();
       if (nextCards.length === 0) {
         state.currentIndex = 0;
@@ -756,13 +869,25 @@ if (sessionUser) {
   }
 
   function getAiStepIndex() {
-    if (state.ai.step === "validation_error") return 2;
-    if (state.ai.step === "processing") return 3;
-    if (state.ai.step === "result") return 5;
-    return 1;
+    switch (state.ai.step) {
+      case "validation_error":
+        return 2;
+      case "processing":
+        return 3;
+      case "result":
+        return 5;
+      case "editing":
+        return 6;
+      case "saved":
+      case "rejected":
+        return 7;
+      default:
+        return 1;
+    }
   }
 
   function renderAiAssistantCard(card) {
+    const savedAi = getSavedAiNoteForCard(card);
     const activeStepNum = getAiStepIndex();
     const isProcessing = state.ai.step === "processing";
     const stepsMeta = [
@@ -779,7 +904,7 @@ if (sessionUser) {
       .map((s) => {
         let cls = "sf-ai-step";
         if (state.ai.step === "validation_error" && s.n === 2) cls += " is-error";
-        else if (s.n < activeStepNum) cls += " is-done";
+        else if (s.n < activeStepNum || (state.ai.step === "saved" && s.n === 7)) cls += " is-done";
         else if (s.n === activeStepNum) cls += " is-active";
         return `<span class="${cls}">${s.n}. ${s.label}</span>`;
       })
@@ -797,7 +922,22 @@ if (sessionUser) {
           </div>
         </div>
       `;
-    } else if (state.ai.step === "result" && state.ai.result) {
+    } else if (state.ai.step === "rejected") {
+      dynamicBodyHtml = `
+        <div class="sf-ai-status-box is-rejected" role="status">
+          <div>
+            <strong>Đã từ chối gợi ý AI</strong>
+            <p class="text-caption mt-2">${escapeHtml(
+              state.ai.rejectedNotice ||
+                `Gợi ý cho thẻ "${card.word}" đã được bỏ qua. Nội dung thẻ gốc vẫn giữ nguyên.`
+            )}</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="sf-ai-retry">
+            Tạo gợi ý khác
+          </button>
+        </div>
+      `;
+    } else if ((state.ai.step === "result" || state.ai.step === "editing" || state.ai.step === "saved") && state.ai.result) {
       const res = state.ai.result;
       const examplesHtml = res.examples
         .map(
@@ -834,6 +974,72 @@ if (sessionUser) {
         )
         .join("");
 
+      const editSectionHtml =
+        state.ai.step === "editing"
+          ? `
+          <div class="sf-ai-edit-box">
+            <div class="text-caption" style="font-weight:800;color:var(--color-ink);margin-bottom:8px;">
+              CHỈNH SỬA TRƯỚC KHI LƯU VÀO THẺ “${escapeHtml(card.word)}”
+            </div>
+            <div class="form-group" style="margin-bottom:10px;">
+              <label class="form-label" for="sf-ai-edit-example">Câu ví dụ sẽ lưu lên mặt sau thẻ *</label>
+              <textarea
+                id="sf-ai-edit-example"
+                class="form-textarea ${state.ai.editError ? "is-invalid" : ""}"
+                rows="2"
+              >${escapeHtml(state.ai.editExampleDraft)}</textarea>
+            </div>
+            <div class="form-group" style="margin-bottom:8px;">
+              <label class="form-label" for="sf-ai-edit-note">Ghi chú cách dùng (Usage note)</label>
+              <textarea
+                id="sf-ai-edit-note"
+                class="form-textarea"
+                rows="2"
+              >${escapeHtml(state.ai.editNoteDraft)}</textarea>
+            </div>
+            ${
+              state.ai.editError
+                ? `<div class="form-error" role="alert" style="margin-bottom:8px;">${escapeHtml(state.ai.editError)}</div>`
+                : ""
+            }
+            <div class="sf-ai-action-row">
+              <button type="button" class="btn btn-primary btn-sm" id="sf-ai-save-edit" ${state.ai.isSavingAi ? "disabled" : ""}>
+                ${state.ai.isSavingAi ? "Đang lưu..." : "✓ Lưu chỉnh sửa"}
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" id="sf-ai-cancel-edit">
+                Quay lại
+              </button>
+            </div>
+          </div>`
+          : "";
+
+      const reviewActionsHtml =
+        state.ai.step === "saved"
+          ? `
+          <div class="sf-ai-status-box is-saved" role="status">
+            <div>
+              <strong>✓ Đã lưu gợi ý AI vào thẻ “${escapeHtml(card.word)}”</strong>
+              <p class="text-caption mt-2">Lật mặt sau thẻ Flashcard để xem ngay câu ví dụ &amp; ghi chú AI vừa cập nhật.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="sf-ai-flip-check">
+              Xem mặt sau thẻ ↻
+            </button>
+          </div>`
+          : state.ai.step === "result"
+            ? `
+          <div class="sf-ai-action-row">
+            <button type="button" class="btn btn-primary btn-sm" id="sf-ai-accept" ${state.ai.isSavingAi ? "disabled" : ""}>
+              ${state.ai.isSavingAi ? "Đang lưu..." : "✓ Chấp nhận & Lưu"}
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="sf-ai-edit">
+              ✎ Chỉnh sửa trước khi lưu
+            </button>
+            <button type="button" class="btn btn-danger-soft btn-sm" id="sf-ai-reject">
+              ✕ Từ chối
+            </button>
+          </div>`
+            : "";
+
       dynamicBodyHtml = `
         <div class="sf-ai-result-wrap">
           <div class="sf-ai-block">
@@ -868,9 +1074,28 @@ if (sessionUser) {
               ${res.explanation.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}
             </ul>
           </div>
+
+          ${editSectionHtml}
+          ${reviewActionsHtml}
         </div>
       `;
     }
+
+    const savedSummaryHtml =
+      savedAi && state.ai.step !== "saved" && !isProcessing
+        ? `
+        <div class="sf-ai-saved-banner">
+          <div class="flex items-center justify-between gap-2" style="flex-wrap:wrap;">
+            <span class="badge badge-success">✓ Đã lưu ghi chú AI${savedAi.contextLabel ? ` (${escapeHtml(savedAi.contextLabel)})` : ""}</span>
+            <span class="text-caption">Đồng bộ tự động với mặt sau thẻ</span>
+          </div>
+          ${
+            savedAi.usageNote
+              ? `<p class="text-caption mt-2" style="color:var(--color-text-secondary);">${escapeHtml(savedAi.usageNote)}</p>`
+              : ""
+          }
+        </div>`
+        : "";
 
     return `
       <section class="card sf-ai-card" aria-labelledby="sf-ai-title">
@@ -934,6 +1159,7 @@ if (sessionUser) {
           </div>
         </div>
 
+        ${savedSummaryHtml}
         ${dynamicBodyHtml}
       </section>
     `;
@@ -996,7 +1222,9 @@ if (sessionUser) {
       const setMeta = getSetInfo(card.setId);
       const defaultRate = getDefaultSpeechRate();
       const pos = card.partOfSpeech || "vocab";
+      const savedAi = getSavedAiNoteForCard(card);
       const tipText =
+        savedAi?.usageNote ||
         STUDY_TIPS[pos.toLowerCase()] ||
         "Đọc to từ vựng kèm câu ví dụ 2–3 lần để kích hoạt trí nhớ âm thanh và ngữ cảnh.";
 
@@ -1032,7 +1260,7 @@ if (sessionUser) {
                 aria-pressed="${state.isFlipped}"
                 aria-label="Lật thẻ flashcard ${escapeHtml(card.word)}"
               >
-                <!-- Front Face -->
+                <!-- Front Face (Dark Forest / Teal matching Figma mockup) -->
                 <div class="flashcard-face sf-face-front">
                   <div class="sf-face-top">
                     <span class="showcase-tag">MẶT TRƯỚC · TỪ VỰNG</span>
@@ -1065,7 +1293,7 @@ if (sessionUser) {
                   </div>
                 </div>
 
-                <!-- Back Face -->
+                <!-- Back Face (Meaning, Context Example & Spaced Repetition / AI Tip) -->
                 <div class="flashcard-face flashcard-back sf-face-back">
                   <div class="sf-face-top">
                     <span class="badge badge-teal">MẶT SAU · NGHĨA &amp; NGỮ CẢNH</span>
@@ -1084,7 +1312,9 @@ if (sessionUser) {
 
                     <div class="sf-example-card">
                       <div class="flex items-center justify-between gap-2" style="margin-bottom:4px;">
-                        <span class="text-caption" style="font-weight:800;color:var(--color-primary);">CÂU VÍ DỤ NGỮ CẢNH</span>
+                        <span class="text-caption" style="font-weight:800;color:var(--color-primary);">
+                          ${savedAi ? "CÂU VÍ DỤ NGỮ CẢNH (ĐÃ CẬP NHẬT AI)" : "CÂU VÍ DỤ NGỮ CẢNH"}
+                        </span>
                         <button type="button" class="btn btn-ghost btn-sm" id="sf-btn-speak-example" style="min-height:28px;padding:0 8px;">
                           🔊 Nghe câu
                         </button>
@@ -1093,7 +1323,9 @@ if (sessionUser) {
                     </div>
 
                     <div class="sf-tip-card">
-                      <span class="text-caption" style="font-weight:800;color:var(--color-accent-hover);">MẸO GHI NHỚ (SPACED REPETITION)</span>
+                      <span class="text-caption" style="font-weight:800;color:var(--color-accent-hover);">
+                        ${savedAi?.usageNote ? "GHI CHÚ NGỮ CẢNH AI ĐÃ LƯU" : "MẸO GHI NHỚ (SPACED REPETITION)"}
+                      </span>
                       <p class="text-caption mt-2" style="color:var(--color-text-secondary);">${escapeHtml(tipText)}</p>
                     </div>
                   </div>
@@ -1101,7 +1333,7 @@ if (sessionUser) {
               </div>
             </div>
 
-            <!-- Spaced Repetition Decision Buttons -->
+            <!-- Spaced Repetition Decision Buttons (Phím 1 & Phím 2) -->
             <div class="sf-decision-grid">
               <button type="button" class="sf-decision-btn sf-btn-review" id="sf-mark-review" ${state.isSaving ? "disabled" : ""}>
                 <strong>Cần ôn lại (Phím 1)</strong>
@@ -1130,7 +1362,7 @@ if (sessionUser) {
               </button>
             </div>
 
-            <!-- AI-1 Contextual Vocabulary Assistant -->
+            <!-- AI-1 Contextual Vocabulary Assistant (7-step flow) -->
             ${renderAiAssistantCard(card)}
           </div>
 
@@ -1287,7 +1519,7 @@ if (sessionUser) {
       renderWorkspace();
     });
 
-    // Bind AI-1 Result & Speech controls
+    // Bind AI-1 Assistant Controls (7-step flow)
     document.getElementById("sf-ai-context-group")?.addEventListener("click", (e) => {
       const btn = e.target.closest("button[data-ai-ctx]");
       if (!btn || state.ai.step === "processing") return;
@@ -1319,6 +1551,12 @@ if (sessionUser) {
       runAiAssistant(activeCard);
     });
 
+    document.getElementById("sf-ai-retry")?.addEventListener("click", () => {
+      state.ai.step = "input";
+      state.ai.rejectedNotice = "";
+      renderWorkspace();
+    });
+
     root.querySelectorAll(".sf-ai-speak-ex[data-ai-ex-idx]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const idx = Number(btn.dataset.aiExIdx);
@@ -1332,6 +1570,78 @@ if (sessionUser) {
         const word = btn.dataset.aiSyn;
         if (word) speakEnglish(word, getDefaultSpeechRate());
       });
+    });
+
+    document.getElementById("sf-ai-accept")?.addEventListener("click", () => {
+      const res = state.ai.result;
+      if (!res) return;
+      saveAiSuggestionToCard(
+        activeCard,
+        res.examples[0] || activeCard.example,
+        res.usageNote,
+        res.synonyms,
+        res.contextLabel
+      );
+    });
+
+    document.getElementById("sf-ai-edit")?.addEventListener("click", () => {
+      const res = state.ai.result;
+      if (!res) return;
+      state.ai.editExampleDraft = res.examples[0] || "";
+      state.ai.editNoteDraft = res.usageNote || "";
+      state.ai.editError = "";
+      state.ai.step = "editing";
+      renderWorkspace();
+      document.getElementById("sf-ai-edit-example")?.focus();
+    });
+
+    document.getElementById("sf-ai-edit-example")?.addEventListener("input", (e) => {
+      state.ai.editExampleDraft = e.target.value;
+    });
+
+    document.getElementById("sf-ai-edit-note")?.addEventListener("input", (e) => {
+      state.ai.editNoteDraft = e.target.value;
+    });
+
+    document.getElementById("sf-ai-cancel-edit")?.addEventListener("click", () => {
+      state.ai.editError = "";
+      state.ai.step = "result";
+      renderWorkspace();
+    });
+
+    document.getElementById("sf-ai-save-edit")?.addEventListener("click", () => {
+      const res = state.ai.result;
+      if (!res) return;
+      const exTrim = String(state.ai.editExampleDraft || "").trim();
+      const noteTrim = String(state.ai.editNoteDraft || "").trim();
+      if (exTrim.length < 5) {
+        state.ai.editError = "Câu ví dụ chỉnh sửa cần có ít nhất 5 ký tự trước khi lưu.";
+        renderWorkspace();
+        document.getElementById("sf-ai-edit-example")?.focus();
+        return;
+      }
+      saveAiSuggestionToCard(
+        activeCard,
+        exTrim,
+        noteTrim || res.usageNote,
+        res.synonyms,
+        res.contextLabel
+      );
+    });
+
+    document.getElementById("sf-ai-reject")?.addEventListener("click", () => {
+      state.ai.result = null;
+      state.ai.step = "rejected";
+      state.ai.rejectedNotice = `Đã bỏ qua gợi ý AI cho từ "${activeCard.word}". Nội dung thẻ gốc vẫn giữ nguyên.`;
+      showToast(`Đã từ chối gợi ý AI — giữ nguyên thẻ "${activeCard.word}".`, "success");
+      renderWorkspace();
+    });
+
+    document.getElementById("sf-ai-flip-check")?.addEventListener("click", () => {
+      if (!state.isFlipped) {
+        flipCurrentCard();
+      }
+      document.getElementById("sf-flashcard-3d")?.scrollIntoView({ behavior: "smooth", block: "center" });
     });
   }
 
@@ -1373,7 +1683,7 @@ if (sessionUser) {
   });
 
   window.addEventListener("storage", (e) => {
-    if (e.key === SETTINGS_KEY) {
+    if (e.key === SETTINGS_KEY || e.key === AI_NOTES_STORAGE_KEY) {
       renderWorkspace();
     }
   });
@@ -1390,7 +1700,18 @@ if (sessionUser) {
 
       state.topics = Array.isArray(topics) ? topics : [];
       state.vocabSets = Array.isArray(vocabSets) ? vocabSets : [];
-      state.allCards = Array.isArray(flashcards) ? flashcards : [];
+      const savedAiNotes = loadSavedAiNotes();
+      state.allCards = (Array.isArray(flashcards) ? flashcards : []).map((card) => {
+        const saved = savedAiNotes[String(card.id)];
+        if (!saved) return card;
+        return {
+          ...card,
+          example: saved.example || card.example,
+          aiNote: saved.usageNote || card.aiNote,
+          aiSynonyms: saved.synonyms || card.aiSynonyms,
+          aiContext: saved.contextLabel || card.aiContext,
+        };
+      });
 
       const freshUser = (Array.isArray(users) ? users : []).find(
         (u) => String(u.id) === String(sessionUser.id)
