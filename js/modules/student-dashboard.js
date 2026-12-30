@@ -1,6 +1,7 @@
 /* ==========================================================================
-   LinguaFlow — Student Dashboard Module (js/modules/student-dashboard.js)
-   SV1 — Nguyễn Hoàng Tùng (2551271233) · TASK-06 (Điểm nhấn 4: Tiến độ & Streak)
+   LinguaFlow — Student Dashboard & AI-3 Personal Study Roadmap Module
+   (js/modules/student-dashboard.js)
+   SV1 — Nguyễn Hoàng Tùng (2551271233) · TASK-06 & TASK-14 (AI-3)
    ========================================================================== */
 
 import { api } from "../api.js";
@@ -10,6 +11,7 @@ import {
   renderLoading,
   renderEmpty,
   renderError,
+  showToast,
 } from "../main.js";
 import { renderAppShell } from "./layout.js";
 
@@ -17,6 +19,24 @@ const sessionUser = requireRole(["student", "admin"]);
 
 if (sessionUser) {
   const SETTINGS_KEY = "linguaflow_settings";
+
+  const AI_PRIORITY_META = {
+    balanced: {
+      label: "Cân bằng",
+      desc: "Kết hợp đều Flashcard từ Cần ôn, luyện Quiz nâng điểm và củng cố Nghe",
+      ratios: [0.4, 0.35, 0.25],
+    },
+    vocab: {
+      label: 'Ôn từ "Cần ôn"',
+      desc: "Ưu tiên tối đa thời lượng cho các thẻ Flashcard đang đánh dấu Cần ôn",
+      ratios: [0.55, 0.25, 0.2],
+    },
+    quiz: {
+      label: "Nâng điểm Quiz",
+      desc: "Tập trung xử lý bài Quiz điểm thấp & đọc kỹ giải thích đáp án sai",
+      ratios: [0.25, 0.5, 0.25],
+    },
+  };
 
   const ICONS = {
     book: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`,
@@ -27,6 +47,7 @@ if (sessionUser) {
 
   const state = {
     user: sessionUser,
+    vocabSets: [],
     flashcards: [],
     quizResults: [],
     quizzes: [],
@@ -37,13 +58,23 @@ if (sessionUser) {
     filterStatus: "ALL",
     searchQuery: "",
     selectedDayIdx: 5, // Default highlight Saturday (T7 peak)
+    // AI-3 Personal Study Roadmap state
+    ai: {
+      minutesInput: "30",
+      priority: "balanced", // balanced | vocab | quiz
+      validationError: "",
+      step: "input", // input | validation_error | processing | ready
+      analysisMeta: null,
+    },
   };
+
+  let aiProcessingTimer = null;
 
   renderAppShell({
     role: "student",
     activePage: "student-dashboard",
     pageTitle: "Tổng quan học tập",
-    pageSubtitle: "Theo dõi tiến độ từ vựng, điểm Quiz tuần, chuỗi Streak & bài tập",
+    pageSubtitle: "Theo dõi tiến độ từ vựng, điểm Quiz tuần, chuỗi Streak & lộ trình ôn tập AI-3",
     searchPlaceholder: "Tìm bài tập, chủ đề hoặc hoạt động...",
     showSearch: true,
     onSearch: (val) => {
@@ -93,6 +124,186 @@ if (sessionUser) {
     return `${dd}/${mm}/${yyyy}`;
   }
 
+  function validateRoadmapMinutes(rawVal) {
+    const trimmed = String(rawVal ?? "").trim();
+    if (!trimmed) {
+      return "Vui lòng nhập thời lượng rảnh hôm nay (từ 10 đến 180 phút).";
+    }
+    const num = Number(trimmed);
+    if (!Number.isFinite(num) || !Number.isInteger(num)) {
+      return "Thời lượng rảnh phải là số nguyên hợp lệ (phút).";
+    }
+    if (num < 10) {
+      return "Thời lượng rảnh tối thiểu là 10 phút để hoàn thành đủ 3 chặng ôn tập.";
+    }
+    if (num > 180) {
+      return "Thời lượng rảnh tối đa là 180 phút/phiên để tránh quá tải ghi nhớ.";
+    }
+    return "";
+  }
+
+  function runAiRoadmap() {
+    const err = validateRoadmapMinutes(state.ai.minutesInput);
+    if (err) {
+      state.ai.validationError = err;
+      state.ai.step = "validation_error";
+      state.ai.analysisMeta = null;
+      showToast("Vui lòng nhập thời lượng rảnh hợp lệ (10–180 phút).", "error");
+      renderDashboard();
+      document.getElementById("sd-ai-minutes")?.focus();
+      return;
+    }
+
+    if (aiProcessingTimer) {
+      clearTimeout(aiProcessingTimer);
+      aiProcessingTimer = null;
+    }
+
+    const totalMinutes = Number(String(state.ai.minutesInput).trim());
+    const priorityMeta = AI_PRIORITY_META[state.ai.priority] || AI_PRIORITY_META.balanced;
+
+    state.ai.validationError = "";
+    state.ai.step = "processing";
+    renderDashboard();
+
+    aiProcessingTimer = setTimeout(() => {
+      aiProcessingTimer = null;
+      const reviewCount = state.flashcards.filter((c) => c.status !== "archived" && !c.remembered).length;
+      state.ai.analysisMeta = {
+        totalMinutes,
+        priorityLabel: priorityMeta.label,
+        reviewCount,
+        quizCount: state.quizResults.length,
+      };
+      state.ai.step = "ready";
+      renderDashboard();
+    }, 520);
+  }
+
+  function getAiStepNum() {
+    if (state.ai.step === "validation_error") return 2;
+    if (state.ai.step === "processing") return 3;
+    if (state.ai.step === "ready") return 4;
+    return 1;
+  }
+
+  function renderAiRoadmapCard() {
+    const isProcessing = state.ai.step === "processing";
+    const activeStepNum = getAiStepNum();
+
+    const stepsMeta = [
+      { n: 1, label: "Input" },
+      { n: 2, label: "Validate" },
+      { n: 3, label: "Process" },
+      { n: 4, label: "Result" },
+      { n: 5, label: "Explain" },
+      { n: 6, label: "Review" },
+      { n: 7, label: "Save" },
+    ];
+
+    const stepperHtml = stepsMeta
+      .map((s) => {
+        let cls = "sf-ai-step";
+        if (state.ai.step === "validation_error" && s.n === 2) cls += " is-error";
+        else if (s.n < activeStepNum) cls += " is-done";
+        else if (s.n === activeStepNum) cls += " is-active";
+        return `<span class="${cls}">${s.n}. ${s.label}</span>`;
+      })
+      .join("");
+
+    let bodyHtml = "";
+    if (isProcessing) {
+      bodyHtml = `
+        <div class="sf-ai-processing" role="status" aria-live="polite">
+          <span class="sf-ai-spinner" aria-hidden="true"></span>
+          <div>
+            <strong>AI đang phân tích danh sách từ Cần ôn &amp; lịch sử điểm Quiz...</strong>
+            <p class="text-caption">Đang tính toán lộ trình 3 chặng tối ưu cho ${escapeHtml(state.ai.minutesInput)} phút hôm nay.</p>
+          </div>
+        </div>
+      `;
+    } else if (state.ai.step === "ready" && state.ai.analysisMeta) {
+      const meta = state.ai.analysisMeta;
+      bodyHtml = `
+        <div class="sf-ai-block" role="status">
+          <div class="sf-ai-block-title">
+            <span>ĐÃ PHÂN TÍCH DỮ LIỆU HỌC TẬP THẬT</span>
+            <span class="badge badge-info">${meta.totalMinutes} phút · ${escapeHtml(meta.priorityLabel)}</span>
+          </div>
+          <p class="text-body">
+            Phát hiện <strong>${meta.reviewCount} từ Cần ôn</strong> và <strong>${meta.quizCount} kết quả Quiz</strong> — sẵn sàng tạo kế hoạch 3 chặng cá nhân hóa.
+          </p>
+        </div>
+      `;
+    }
+
+    return `
+      <section class="card sf-ai-card" aria-labelledby="sd-ai-title">
+        <div class="sd-ai-head-row">
+          <div>
+            <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+              <span class="badge sf-ai-badge">AI-3 · RULE-BASED</span>
+            </div>
+            <h2 class="card-title mt-2" id="sd-ai-title">AI-3 · Lộ trình ôn tập cá nhân hôm nay</h2>
+            <p class="text-caption">Gợi ý kế hoạch 3 chặng từ dữ liệu thật (thẻ Cần ôn &amp; lịch sử điểm Quiz)</p>
+          </div>
+        </div>
+
+        <div class="sf-ai-stepper" aria-label="Tiến trình 7 bước AI-3">
+          ${stepperHtml}
+        </div>
+
+        <!-- Step 1: Input & Step 2: Validation -->
+        <div class="sf-ai-input-panel">
+          <div class="sd-ai-controls-grid">
+            <div class="sd-ai-min-field">
+              <label class="form-label" for="sd-ai-minutes">Thời lượng rảnh hôm nay (10–180 phút) *</label>
+              <input
+                type="number"
+                id="sd-ai-minutes"
+                class="form-control ${state.ai.validationError ? "is-invalid" : ""}"
+                min="10"
+                max="180"
+                step="5"
+                value="${escapeHtml(state.ai.minutesInput)}"
+                placeholder="VD: 30"
+                ${isProcessing ? "disabled" : ""}
+              />
+              ${
+                state.ai.validationError
+                  ? `<div class="form-error" id="sd-ai-minutes-err" role="alert">${escapeHtml(state.ai.validationError)}</div>`
+                  : `<div class="text-caption mt-2">Mặc định 30 phút (hợp lệ: 10–180 phút).</div>`
+              }
+            </div>
+
+            <div class="sd-ai-priority-field">
+              <span class="form-label" style="margin-bottom:6px;">Mức ưu tiên hôm nay:</span>
+              <div class="chip-group" id="sd-ai-priority-group" role="group" aria-label="Chọn ưu tiên lộ trình AI">
+                <button type="button" class="chip ${state.ai.priority === "balanced" ? "active" : ""}" data-ai-prio="balanced" ${isProcessing ? "disabled" : ""}>
+                  Cân bằng
+                </button>
+                <button type="button" class="chip ${state.ai.priority === "vocab" ? "active" : ""}" data-ai-prio="vocab" ${isProcessing ? "disabled" : ""}>
+                  Ôn từ “Cần ôn”
+                </button>
+                <button type="button" class="chip ${state.ai.priority === "quiz" ? "active" : ""}" data-ai-prio="quiz" ${isProcessing ? "disabled" : ""}>
+                  Nâng điểm Quiz
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <button type="button" class="btn btn-primary sd-ai-run-btn" id="sd-ai-generate" ${isProcessing ? "disabled" : ""}>
+              ${isProcessing ? "AI đang phân tích..." : "✨ Tạo lộ trình AI hôm nay"}
+            </button>
+          </div>
+        </div>
+
+        ${bodyHtml}
+      </section>
+    `;
+  }
+
   function buildWeeklyChartData() {
     const hasActivity = state.progressLogs.length > 0 || (Number(state.user.streak) || 0) > 0;
     if (!hasActivity) {
@@ -107,7 +318,6 @@ if (sessionUser) {
       ];
     }
 
-    // Derive deterministic 7-day learning distribution enriched with real progressLogs
     const basePattern = [14, 18, 15, 23, 20, 28, 21];
     const logBoost = state.progressLogs.reduce((acc, log) => acc + (Number(log.durationMinutes) || 0), 0);
     const scale = Math.min(1.25, Math.max(0.85, 1 + (logBoost - 45) / 180));
@@ -433,9 +643,12 @@ if (sessionUser) {
         </div>
       </section>
 
-      <!-- Main Bento Grid: Left Charts + Right Assignments -->
+      <!-- Main Bento Grid: Left AI-3 + Charts, Right Assignments -->
       <div class="bento-grid-main">
         <div class="sd-charts-col">
+          <!-- AI-3 Personal Study Roadmap Card -->
+          ${renderAiRoadmapCard()}
+
           <!-- Weekly Vocabulary Bar Chart -->
           <section class="card" aria-labelledby="weekly-chart-title">
             <div class="card-header">
@@ -540,6 +753,37 @@ if (sessionUser) {
 
     renderAssignmentsPanel();
 
+    // Bind AI-3 Input, Validation & Processing controls
+    const minInput = document.getElementById("sd-ai-minutes");
+    if (minInput) {
+      minInput.addEventListener("input", (e) => {
+        state.ai.minutesInput = e.target.value;
+        if (state.ai.validationError) {
+          state.ai.validationError = "";
+          minInput.classList.remove("is-invalid");
+          const errEl = document.getElementById("sd-ai-minutes-err");
+          if (errEl) errEl.textContent = "";
+        }
+      });
+      minInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          runAiRoadmap();
+        }
+      });
+    }
+
+    document.getElementById("sd-ai-priority-group")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-ai-prio]");
+      if (!btn || state.ai.step === "processing") return;
+      state.ai.priority = btn.dataset.aiPrio || "balanced";
+      state.ai.validationError = "";
+      renderDashboard();
+    });
+
+    document.getElementById("sd-ai-generate")?.addEventListener("click", runAiRoadmap);
+
+    // Bind existing dashboard events
     document.getElementById("sd-bar-chart")?.addEventListener("click", (e) => {
       const btn = e.target.closest("button[data-day-idx]");
       if (!btn) return;
@@ -561,9 +805,10 @@ if (sessionUser) {
   async function loadDashboard() {
     renderLoading(root);
     try {
-      const [users, flashcards, quizzes, quizResults, assignments, submissions, progressLogs] =
+      const [users, vocabSets, flashcards, quizzes, quizResults, assignments, submissions, progressLogs] =
         await Promise.all([
           api.getAll("users"),
+          api.getAll("vocabSets"),
           api.getAll("flashcards"),
           api.getAll("quizzes"),
           api.getAll("quizResults"),
@@ -584,6 +829,7 @@ if (sessionUser) {
       state.teachersMap = new Map(
         userList.filter((u) => u.role === "teacher").map((t) => [String(t.id), t.name])
       );
+      state.vocabSets = Array.isArray(vocabSets) ? vocabSets : [];
       state.flashcards = Array.isArray(flashcards) ? flashcards : [];
       state.quizzes = Array.isArray(quizzes) ? quizzes : [];
       state.quizResults = (Array.isArray(quizResults) ? quizResults : []).filter(
