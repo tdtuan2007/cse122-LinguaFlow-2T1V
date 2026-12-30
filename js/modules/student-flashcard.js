@@ -1,6 +1,7 @@
 /* ==========================================================================
-   LinguaFlow — Student Flashcard 3D Module (js/modules/student-flashcard.js)
-   SV1 — Nguyễn Hoàng Tùng (2551271233) · TASK-06 (Điểm nhấn 1: Flashcard IPA)
+   LinguaFlow — Student Flashcard 3D & AI-1 Contextual Vocabulary Module
+   (js/modules/student-flashcard.js)
+   SV1 — Nguyễn Hoàng Tùng (2551271233) · TASK-06 & TASK-14 (AI-1)
    ========================================================================== */
 
 import { api } from "../api.js";
@@ -26,6 +27,32 @@ if (sessionUser) {
     adverb: "Trạng từ: chú ý vị trí đứng trước động từ thường hoặc sau động từ to-be.",
   };
 
+  const AI_CONTEXT_META = {
+    communication: {
+      label: "Giao tiếp",
+      tone: "tự nhiên, gần gũi trong hội thoại hằng ngày",
+      register: "thân mật – bán trang trọng",
+    },
+    academic: {
+      label: "Học thuật",
+      tone: "chính xác, khách quan trong bài luận và thuyết trình đại học",
+      register: "trang trọng – học thuật",
+    },
+    work: {
+      label: "Công việc",
+      tone: "chuyên nghiệp, rõ ràng trong email, cuộc họp và phỏng vấn",
+      register: "chuyên nghiệp – công sở",
+    },
+  };
+
+  const POS_LABEL_VI = {
+    noun: "Danh từ (noun)",
+    verb: "Động từ (verb)",
+    adjective: "Tính từ (adjective)",
+    adverb: "Trạng từ (adverb)",
+    vocab: "Từ vựng (vocab)",
+  };
+
   const state = {
     user: sessionUser,
     topics: [],
@@ -37,19 +64,31 @@ if (sessionUser) {
     currentIndex: 0,
     isFlipped: false,
     isSaving: false,
+    // AI-1 Contextual Vocabulary Assistant state
+    ai: {
+      cardId: null,
+      context: "communication", // communication | academic | work
+      situation: "",
+      validationError: "",
+      step: "input", // input | validation_error | processing | ready
+      analysisSummary: null,
+    },
   };
+
+  let aiProcessingTimer = null;
 
   renderAppShell({
     role: "student",
     activePage: "student-flashcard",
     pageTitle: "Luyện Flashcard 2 mặt IPA",
-    pageSubtitle: "Chạm thẻ để lật 3D · Nghe phát âm IPA · Đánh dấu Ghi nhớ hoặc Cần ôn",
+    pageSubtitle: "Chạm thẻ để lật 3D · Nghe phát âm IPA · Trợ lý AI-1 gợi ý từ vựng theo ngữ cảnh",
     searchPlaceholder: "Tìm từ tiếng Anh, nghĩa tiếng Việt, ví dụ...",
     showSearch: true,
     onSearch: (val) => {
       state.searchQuery = val.trim().toLowerCase();
       state.currentIndex = 0;
       state.isFlipped = false;
+      resetAiTransientState();
       renderWorkspace();
     },
   });
@@ -106,9 +145,12 @@ if (sessionUser) {
       return;
     }
     const displayRate = Number.isFinite(Number(rate)) ? Number(rate) : 1.0;
-    // Windows SAPI5 / Chromium compresses slow rates (0.75 barely differs on short words),
-    // so apply a noticeably slower engine rate for <= 0.8x while keeping UI/toast synced.
-    const engineRate = displayRate <= 0.8 ? Math.max(0.45, Number((displayRate * 0.65).toFixed(2))) : displayRate;
+    const engineRate =
+      displayRate <= 0.8
+        ? Math.max(0.45, Number((displayRate * 0.65).toFixed(2)))
+        : displayRate >= 1.2
+          ? Number((displayRate * 1.12).toFixed(2))
+          : displayRate;
 
     if (speakTimer) {
       clearTimeout(speakTimer);
@@ -151,6 +193,85 @@ if (sessionUser) {
     });
   }
 
+  function resetAiTransientState() {
+    if (aiProcessingTimer) {
+      clearTimeout(aiProcessingTimer);
+      aiProcessingTimer = null;
+    }
+    state.ai.validationError = "";
+    state.ai.step = "input";
+    state.ai.analysisSummary = null;
+  }
+
+  function ensureAiSyncedToCard(card) {
+    const nextId = card ? String(card.id) : null;
+    if (state.ai.cardId !== nextId) {
+      state.ai.cardId = nextId;
+      state.ai.situation = "";
+      resetAiTransientState();
+    }
+  }
+
+  function validateAiInput(card, rawSituation) {
+    if (!card || !card.word) {
+      return "Không tìm thấy thẻ từ vựng hợp lệ để phân tích.";
+    }
+    const raw = String(rawSituation ?? "");
+    if (raw.length === 0) {
+      return "";
+    }
+    const trimmed = raw.trim();
+    const alphaNumChars = trimmed.match(/[a-zA-Z0-9À-ỹ]/g) || [];
+    if (trimmed.length < 3 || alphaNumChars.length < 3) {
+      return "Tình huống tùy chọn phải có ít nhất 3 ký tự chữ/số (không chỉ khoảng trắng hoặc ký tự đặc biệt).";
+    }
+    return "";
+  }
+
+  function runAiAssistant(card) {
+    const errMsg = validateAiInput(card, state.ai.situation);
+    if (errMsg) {
+      state.ai.validationError = errMsg;
+      state.ai.step = "validation_error";
+      state.ai.analysisSummary = null;
+      showToast("Vui lòng kiểm tra lại tình huống tùy chọn trước khi chạy AI.", "error");
+      renderWorkspace();
+      document.getElementById("sf-ai-situation")?.focus();
+      return;
+    }
+
+    if (aiProcessingTimer) {
+      clearTimeout(aiProcessingTimer);
+      aiProcessingTimer = null;
+    }
+
+    state.ai.validationError = "";
+    state.ai.step = "processing";
+    renderWorkspace();
+
+    const targetCardId = String(card.id);
+    const ctxMeta = AI_CONTEXT_META[state.ai.context] || AI_CONTEXT_META.communication;
+    const setMeta = getSetInfo(card.setId);
+    const pos = String(card.partOfSpeech || "noun").toLowerCase();
+
+    aiProcessingTimer = setTimeout(() => {
+      aiProcessingTimer = null;
+      const latestCards = getFilteredCards();
+      const latestCard = latestCards[state.currentIndex];
+      if (!latestCard || String(latestCard.id) !== targetCardId) return;
+
+      state.ai.analysisSummary = {
+        word: latestCard.word,
+        posVi: POS_LABEL_VI[pos] || POS_LABEL_VI.vocab,
+        cefr: setMeta?.level || "B1",
+        contextLabel: ctxMeta.label,
+        situation: state.ai.situation.trim(),
+      };
+      state.ai.step = "ready";
+      renderWorkspace();
+    }, 520);
+  }
+
   function shuffleDeck() {
     for (let i = state.allCards.length - 1; i > 0; i -= 1) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -158,6 +279,7 @@ if (sessionUser) {
     }
     state.currentIndex = 0;
     state.isFlipped = false;
+    resetAiTransientState();
     showToast("Đã trộn ngẫu nhiên thứ tự thẻ!", "success");
     renderWorkspace();
   }
@@ -182,7 +304,6 @@ if (sessionUser) {
         };
       }
 
-      // Sync user's learnedCount in db/LocalStorage when flipping false -> true
       if (!prevRemembered && remembered) {
         const nextCount = (Number(state.user.learnedCount) || 0) + 1;
         const updatedUser = await api.update("users", state.user.id, { learnedCount: nextCount });
@@ -197,17 +318,16 @@ if (sessionUser) {
         "success"
       );
 
-      // Advance smoothly to next card in filtered deck
       const nextCards = getFilteredCards();
       if (nextCards.length === 0) {
         state.currentIndex = 0;
       } else if (state.filterStatus !== "ALL") {
-        // Current card may leave the filtered subset
         state.currentIndex = Math.min(state.currentIndex, nextCards.length - 1);
       } else if (state.currentIndex < nextCards.length - 1) {
         state.currentIndex += 1;
       }
       state.isFlipped = false;
+      resetAiTransientState();
     } catch (err) {
       console.error("Failed to update flashcard status:", err);
       showToast("Không thể lưu trạng thái thẻ. Vui lòng thử lại.", "error");
@@ -227,6 +347,131 @@ if (sessionUser) {
     if (flipBtn) {
       flipBtn.textContent = state.isFlipped ? "Quay về mặt trước (Space)" : "Lật mặt sau (Space)";
     }
+  }
+
+  function getAiStepIndex() {
+    if (state.ai.step === "validation_error") return 2;
+    if (state.ai.step === "processing") return 3;
+    if (state.ai.step === "ready") return 4;
+    return 1;
+  }
+
+  function renderAiAssistantCard(card) {
+    const activeStepNum = getAiStepIndex();
+    const isProcessing = state.ai.step === "processing";
+    const stepsMeta = [
+      { n: 1, label: "Input" },
+      { n: 2, label: "Validate" },
+      { n: 3, label: "Process" },
+      { n: 4, label: "Result" },
+      { n: 5, label: "Explain" },
+      { n: 6, label: "Review" },
+      { n: 7, label: "Save" },
+    ];
+
+    const stepperHtml = stepsMeta
+      .map((s) => {
+        let cls = "sf-ai-step";
+        if (state.ai.step === "validation_error" && s.n === 2) cls += " is-error";
+        else if (s.n < activeStepNum) cls += " is-done";
+        else if (s.n === activeStepNum) cls += " is-active";
+        return `<span class="${cls}">${s.n}. ${s.label}</span>`;
+      })
+      .join("");
+
+    let dynamicBodyHtml = "";
+    if (isProcessing) {
+      dynamicBodyHtml = `
+        <div class="sf-ai-processing" role="status" aria-live="polite">
+          <span class="sf-ai-spinner" aria-hidden="true"></span>
+          <div>
+            <strong>AI đang phân tích từ loại, CEFR và ngữ cảnh...</strong>
+            <p class="text-caption">Đang xử lý từ “${escapeHtml(card.word)}” theo ngữ cảnh đã chọn.</p>
+          </div>
+        </div>
+      `;
+    } else if (state.ai.step === "ready" && state.ai.analysisSummary) {
+      const sum = state.ai.analysisSummary;
+      dynamicBodyHtml = `
+        <div class="sf-ai-block" role="status">
+          <div class="sf-ai-block-title">
+            <span>ĐÃ PHÂN TÍCH NGỮ CẢNH ĐẦU VÀO</span>
+            <span class="badge badge-info">CEFR ${escapeHtml(sum.cefr)} · ${escapeHtml(sum.posVi)}</span>
+          </div>
+          <p class="text-body">
+            Sẵn sàng gợi ý cho từ <strong>${escapeHtml(sum.word)}</strong> trong ngữ cảnh <strong>${escapeHtml(sum.contextLabel)}</strong>${
+              sum.situation ? ` (tình huống: “${escapeHtml(sum.situation)}”)` : ""
+            }.
+          </p>
+        </div>
+      `;
+    }
+
+    return `
+      <section class="card sf-ai-card" aria-labelledby="sf-ai-title">
+        <div class="sf-ai-header">
+          <div>
+            <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+              <span class="badge sf-ai-badge">AI-1 · RULE-BASED</span>
+              <span class="text-caption">Từ hiện tại: <strong>${escapeHtml(card.word)}</strong></span>
+            </div>
+            <h2 class="card-title mt-2" id="sf-ai-title">AI-1 · Trợ lý từ vựng theo ngữ cảnh</h2>
+          </div>
+        </div>
+
+        <div class="sf-ai-stepper" aria-label="Tiến trình 7 bước AI">
+          ${stepperHtml}
+        </div>
+
+        <!-- Step 1: Input & Step 2: Validation -->
+        <div class="sf-ai-input-panel">
+          <div class="sf-ai-field-row">
+            <span class="form-label" style="margin-bottom:6px;">1. Chọn ngữ cảnh sử dụng:</span>
+            <div class="chip-group" id="sf-ai-context-group" role="group" aria-label="Chọn ngữ cảnh AI">
+              <button type="button" class="chip ${state.ai.context === "communication" ? "active" : ""}" data-ai-ctx="communication" ${isProcessing ? "disabled" : ""}>
+                Giao tiếp
+              </button>
+              <button type="button" class="chip ${state.ai.context === "academic" ? "active" : ""}" data-ai-ctx="academic" ${isProcessing ? "disabled" : ""}>
+                Học thuật
+              </button>
+              <button type="button" class="chip ${state.ai.context === "work" ? "active" : ""}" data-ai-ctx="work" ${isProcessing ? "disabled" : ""}>
+                Công việc
+              </button>
+            </div>
+          </div>
+
+          <div class="sf-ai-situation-row">
+            <div class="sf-ai-input-col">
+              <label class="form-label" for="sf-ai-situation">Tình huống tùy chọn (tùy chỉnh ví dụ theo mục tiêu học)</label>
+              <input
+                type="text"
+                id="sf-ai-situation"
+                class="form-control ${state.ai.validationError ? "is-invalid" : ""}"
+                value="${escapeHtml(state.ai.situation)}"
+                placeholder="VD: phỏng vấn thực tập, thuyết trình nhóm, viết bài IELTS..."
+                ${isProcessing ? "disabled" : ""}
+              />
+              ${
+                state.ai.validationError
+                  ? `<div class="form-error" id="sf-ai-situation-err" role="alert">${escapeHtml(state.ai.validationError)}</div>`
+                  : `<div class="text-caption mt-2">Để trống nếu muốn AI gợi ý chuẩn theo ngữ cảnh đã chọn (tối thiểu 3 ký tự chữ/số nếu nhập).</div>`
+              }
+            </div>
+
+            <button
+              type="button"
+              class="btn btn-primary sf-ai-run-btn"
+              id="sf-ai-generate"
+              ${isProcessing ? "disabled" : ""}
+            >
+              ${isProcessing ? "Đang phân tích..." : "✨ Phân tích & Gợi ý AI"}
+            </button>
+          </div>
+        </div>
+
+        ${dynamicBodyHtml}
+      </section>
+    `;
   }
 
   function renderWorkspace() {
@@ -264,6 +509,7 @@ if (sessionUser) {
     let bodyHtml = "";
 
     if (filtered.length === 0) {
+      ensureAiSyncedToCard(null);
       bodyHtml = `
         <div class="lf-state lf-empty" style="padding:44px 24px;">
           <h3 class="text-h3">Không tìm thấy thẻ nào trong bộ lọc hiện tại</h3>
@@ -281,6 +527,7 @@ if (sessionUser) {
       `;
     } else {
       const card = filtered[state.currentIndex];
+      ensureAiSyncedToCard(card);
       const setMeta = getSetInfo(card.setId);
       const defaultRate = getDefaultSpeechRate();
       const pos = card.partOfSpeech || "vocab";
@@ -320,7 +567,7 @@ if (sessionUser) {
                 aria-pressed="${state.isFlipped}"
                 aria-label="Lật thẻ flashcard ${escapeHtml(card.word)}"
               >
-                <!-- Front Face (Dark Forest / Teal matching Figma mockup) -->
+                <!-- Front Face -->
                 <div class="flashcard-face sf-face-front">
                   <div class="sf-face-top">
                     <span class="showcase-tag">MẶT TRƯỚC · TỪ VỰNG</span>
@@ -353,7 +600,7 @@ if (sessionUser) {
                   </div>
                 </div>
 
-                <!-- Back Face (Meaning, Context Example & Spaced Repetition Tip) -->
+                <!-- Back Face -->
                 <div class="flashcard-face flashcard-back sf-face-back">
                   <div class="sf-face-top">
                     <span class="badge badge-teal">MẶT SAU · NGHĨA &amp; NGỮ CẢNH</span>
@@ -389,7 +636,7 @@ if (sessionUser) {
               </div>
             </div>
 
-            <!-- Spaced Repetition Decision Buttons (Phím 1 & Phím 2) -->
+            <!-- Spaced Repetition Decision Buttons -->
             <div class="sf-decision-grid">
               <button type="button" class="sf-decision-btn sf-btn-review" id="sf-mark-review" ${state.isSaving ? "disabled" : ""}>
                 <strong>Cần ôn lại (Phím 1)</strong>
@@ -417,6 +664,9 @@ if (sessionUser) {
                 Trộn ngẫu nhiên
               </button>
             </div>
+
+            <!-- AI-1 Contextual Vocabulary Assistant -->
+            ${renderAiAssistantCard(card)}
           </div>
 
           <!-- Right Deck Sidebar -->
@@ -482,6 +732,7 @@ if (sessionUser) {
       state.selectedSetId = e.target.value;
       state.currentIndex = 0;
       state.isFlipped = false;
+      resetAiTransientState();
       renderWorkspace();
     });
 
@@ -491,6 +742,7 @@ if (sessionUser) {
       state.filterStatus = btn.dataset.filter || "ALL";
       state.currentIndex = 0;
       state.isFlipped = false;
+      resetAiTransientState();
       renderWorkspace();
     });
 
@@ -502,6 +754,7 @@ if (sessionUser) {
       if (globalSearch) globalSearch.value = "";
       state.currentIndex = 0;
       state.isFlipped = false;
+      resetAiTransientState();
       renderWorkspace();
     });
 
@@ -546,6 +799,7 @@ if (sessionUser) {
       if (state.currentIndex > 0) {
         state.currentIndex -= 1;
         state.isFlipped = false;
+        resetAiTransientState();
         renderWorkspace();
       }
     });
@@ -554,6 +808,7 @@ if (sessionUser) {
       if (state.currentIndex < filtered.length - 1) {
         state.currentIndex += 1;
         state.isFlipped = false;
+        resetAiTransientState();
         renderWorkspace();
       }
     });
@@ -563,7 +818,40 @@ if (sessionUser) {
       if (!btn) return;
       state.currentIndex = Number(btn.dataset.deckIdx) || 0;
       state.isFlipped = false;
+      resetAiTransientState();
       renderWorkspace();
+    });
+
+    // Bind AI-1 Input, Validation & Processing controls
+    document.getElementById("sf-ai-context-group")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-ai-ctx]");
+      if (!btn || state.ai.step === "processing") return;
+      state.ai.context = btn.dataset.aiCtx || "communication";
+      state.ai.validationError = "";
+      renderWorkspace();
+    });
+
+    const situationEl = document.getElementById("sf-ai-situation");
+    if (situationEl) {
+      situationEl.addEventListener("input", (e) => {
+        state.ai.situation = e.target.value;
+        if (state.ai.validationError) {
+          state.ai.validationError = "";
+          situationEl.classList.remove("is-invalid");
+          const errEl = document.getElementById("sf-ai-situation-err");
+          if (errEl) errEl.textContent = "";
+        }
+      });
+      situationEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          runAiAssistant(activeCard);
+        }
+      });
+    }
+
+    document.getElementById("sf-ai-generate")?.addEventListener("click", () => {
+      runAiAssistant(activeCard);
     });
   }
 
@@ -590,6 +878,7 @@ if (sessionUser) {
       if (state.currentIndex > 0) {
         state.currentIndex -= 1;
         state.isFlipped = false;
+        resetAiTransientState();
         renderWorkspace();
       }
     } else if (e.key === "ArrowRight") {
@@ -597,6 +886,7 @@ if (sessionUser) {
       if (state.currentIndex < filtered.length - 1) {
         state.currentIndex += 1;
         state.isFlipped = false;
+        resetAiTransientState();
         renderWorkspace();
       }
     }
