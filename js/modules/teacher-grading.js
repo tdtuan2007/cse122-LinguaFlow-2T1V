@@ -16,6 +16,29 @@ const RUBRIC_CRITERIA = [
   { label: "Cần mở rộng thêm ví dụ", note: "Nên bổ sung thêm 2–3 câu ví dụ thực tế để bài thuyết phục hơn." },
 ];
 
+const AI_KEYWORD_PACKS = {
+  intro: {
+    label: "Giới thiệu bản thân",
+    keywords: ["name", "student", "family", "live", "study", "english", "practice", "improve", "hobby", "university", "semester", "future"],
+  },
+  dreamjob: {
+    label: "Công việc mơ ước",
+    keywords: ["dream job", "frontend", "developer", "engineer", "artificial intelligence", "company", "enterprise", "technology", "skills", "english", "communication", "collaborate", "python", "javascript", "future"],
+  },
+  hotel: {
+    label: "Đặt phòng khách sạn",
+    keywords: ["reserve", "book", "room", "double room", "nights", "balcony", "breakfast", "checking in", "checking out", "rate", "shuttle", "service"],
+  },
+  email: {
+    label: "Email ứng tuyển / thực tập",
+    keywords: ["internship", "apply", "position", "skills", "experience", "resume", "sincerely", "company", "team"],
+  },
+  general: {
+    label: "Học thuật chung",
+    keywords: ["english", "practice", "improve", "learn", "goal", "experience", "important", "because", "example", "communication"],
+  },
+};
+
 const sessionUser = requireRole(["teacher", "admin"]);
 
 if (sessionUser) {
@@ -153,7 +176,183 @@ if (sessionUser) {
     isPlayingAudio: false,
     audioTimer: null,
     audioProgress: 0,
+    ai: {
+      subId: null,
+      phase: "idle", // "idle" | "processing" | "result" | "error" | "accepted" | "rejected"
+      focus: "balanced", // "balanced" | "vocabulary" | "grammar"
+      result: null,
+      errorMessage: "",
+      timerId: null,
+    },
   };
+
+  function resetAiState(subId = null) {
+    if (state.ai.timerId) {
+      clearTimeout(state.ai.timerId);
+      state.ai.timerId = null;
+    }
+    state.ai.subId = subId;
+    state.ai.phase = "idle";
+    state.ai.result = null;
+    state.ai.errorMessage = "";
+  }
+
+  function detectTopicPack(asg, text) {
+    const hay = `${asg?.title || ""} ${text || ""}`.toLowerCase();
+    if (hay.includes("khách sạn") || hay.includes("hotel") || hay.includes("đặt phòng") || hay.includes("reserve")) {
+      return AI_KEYWORD_PACKS.hotel;
+    }
+    if (hay.includes("công việc") || hay.includes("dream job") || hay.includes("frontend") || hay.includes("kỹ sư ai") || hay.includes("developer")) {
+      return AI_KEYWORD_PACKS.dreamjob;
+    }
+    if (hay.includes("thực tập") || hay.includes("email") || hay.includes("ứng tuyển") || hay.includes("internship")) {
+      return AI_KEYWORD_PACKS.email;
+    }
+    if (hay.includes("giới thiệu") || hay.includes("bản thân") || hay.includes("my name is")) {
+      return AI_KEYWORD_PACKS.intro;
+    }
+    return AI_KEYWORD_PACKS.general;
+  }
+
+  function analyzeSubmissionWithAI(sub, stu, asg, isSpeaking, speakingProfile, focus = "balanced") {
+    const analyzedText = String(isSpeaking ? speakingProfile?.script || "" : sub.content || "").trim();
+    const words = analyzedText.split(/\s+/).filter(Boolean);
+    const wordCount = words.length;
+
+    if (wordCount < 5) {
+      return {
+        ok: false,
+        errorMessage: "Nội dung bài nộp quá ngắn (dưới 5 từ) để phân tích tự động. Bạn có thể chuyển sang chấm thủ công bên dưới.",
+      };
+    }
+
+    const sentences = analyzedText
+      .split(/[.!?]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const sentenceCount = Math.max(1, sentences.length);
+    const lowerText = analyzedText.toLowerCase();
+
+    // 1. Length evaluation (max 3.0)
+    const targetWords = isSpeaking ? 40 : (asg?.title || "").includes("120") ? 80 : 50;
+    let lengthScore = 3.0;
+    let lengthLabel = "Đạt yêu cầu độ dài";
+    if (wordCount < Math.round(targetWords * 0.35)) {
+      lengthScore = 1.5;
+      lengthLabel = `Hơi ngắn (${wordCount} từ, nên mở rộng thêm)`;
+    } else if (wordCount < Math.round(targetWords * 0.75)) {
+      lengthScore = 2.25;
+      lengthLabel = `Khá gọn (${wordCount} từ, có thể phát triển thêm ý)`;
+    } else {
+      lengthScore = 3.0;
+      lengthLabel = `Độ dài tốt (${wordCount} từ · ${sentenceCount} câu)`;
+    }
+
+    // 2. Topic keywords evaluation (max 3.5)
+    const pack = detectTopicPack(asg, analyzedText);
+    const matchedKeywords = pack.keywords.filter((kw) => lowerText.includes(kw));
+    const missingKeywords = pack.keywords.filter((kw) => !lowerText.includes(kw)).slice(0, 4);
+    const kwRatio = Math.min(1, matchedKeywords.length / 4);
+    const keywordScore = Number((1.5 + kwRatio * 2.0).toFixed(2));
+
+    // 3. Common grammar & expression checks (max 3.5)
+    const issues = [];
+    if (/\bi\b/.test(analyzedText)) {
+      issues.push("Đại từ ngôi thứ nhất 'i' cần viết hoa thành 'I'.");
+    }
+    const missingApos = analyzedText.match(/\b(dont|cant|wont|doesnt|didnt|im|ive)\b/gi);
+    if (missingApos) {
+      issues.push(`Thiếu dấu nháy rút gọn ở từ: ${[...new Set(missingApos)].join(", ")} (VD: don't, I'm).`);
+    }
+    const dupWord = analyzedText.match(/\b([a-z]{2,})\s+\1\b/i);
+    if (dupWord) {
+      issues.push(`Lặp từ liên tiếp "${dupWord[0]}" — cần lược bỏ từ trùng.`);
+    }
+    if (/\b(listening|speaking|reading|writing)\s+skill\b/i.test(analyzedText)) {
+      issues.push("Cụm danh từ 'listening/speaking skill' nên dùng dạng số nhiều 'skills' cho tự nhiên hơn.");
+    }
+    if (/\b(he|she|it)\s+(go|have|want|like|live|work)\b/i.test(analyzedText)) {
+      issues.push("Kiểm tra lại hòa hợp chủ ngữ – động từ ngôi thứ 3 số ít (thêm -s/-es).");
+    }
+    if (/\b(becuase|alot|recieve|seperate|definately|langauge|englsih)\b/i.test(analyzedText)) {
+      issues.push("Phát hiện lỗi chính tả tiếng Anh phổ biến, cần rà soát lại mặt chữ.");
+    }
+    if (!/[.!?]$/.test(analyzedText)) {
+      issues.push("Câu cuối chưa có dấu câu kết thúc (., ! hoặc ?).");
+    }
+    if (/^[a-z]/.test(analyzedText)) {
+      issues.push("Chữ cái mở đầu đoạn chưa viết hoa.");
+    }
+    if (sentenceCount <= 2 && wordCount < 30) {
+      issues.push("Số lượng câu còn ít — nên bổ sung thêm 2–3 câu ví dụ hoặc giải thích để bài thuyết phục hơn.");
+    }
+    if (isSpeaking && issues.length === 0) {
+      issues.push("Bài nói rõ ý; chú ý phát âm rõ âm cuối /s/, /ed/ và ngắt nhịp tự nhiên ở dấu câu.");
+    }
+
+    const penaltyCount = isSpeaking && issues.length === 1 && issues[0].startsWith("Bài nói rõ ý")
+      ? 0
+      : Math.min(3, issues.length);
+    const grammarScore = Number(Math.max(1.5, 3.5 - penaltyCount * 0.55).toFixed(2));
+
+    // Apply teacher focus weighting
+    let rawTotal = lengthScore + keywordScore + grammarScore;
+    if (focus === "vocabulary") {
+      rawTotal = lengthScore * 0.85 + keywordScore * 1.18 + grammarScore * 0.95;
+    } else if (focus === "grammar") {
+      rawTotal = lengthScore * 0.85 + keywordScore * 0.92 + grammarScore * 1.2;
+    }
+    const clamped = Math.max(4.0, Math.min(9.5, rawTotal));
+    const suggestedScore = Math.round(clamped * 2) / 2;
+
+    const focusLabel =
+      focus === "vocabulary"
+        ? "Ưu tiên Từ vựng & Chủ đề"
+        : focus === "grammar"
+          ? "Ưu tiên Ngữ pháp & Lỗi diễn đạt"
+          : "Đánh giá toàn diện";
+
+    const explanation =
+      `Chế độ "${focusLabel}" chấm trên 3 tiêu chí: ` +
+      `Độ dài (${lengthScore.toFixed(1)}/3.0 — ${wordCount} từ, ${sentenceCount} câu), ` +
+      `Từ khóa chủ đề "${pack.label}" (${keywordScore.toFixed(1)}/3.5 — khớp ${matchedKeywords.length} từ khóa), ` +
+      `Ngữ pháp & Diễn đạt (${grammarScore.toFixed(1)}/3.5 — ${penaltyCount} lỗi cần sửa) ` +
+      `→ Đề xuất tham khảo ${suggestedScore.toFixed(1)}/10.`;
+
+    const feedbackParts = [];
+    if (matchedKeywords.length >= 3) {
+      feedbackParts.push(`Từ vựng bám sát chủ đề ${pack.label.toLowerCase()}, bố cục mạch lạc.`);
+    } else {
+      feedbackParts.push(`Nội dung đúng hướng chủ đề ${pack.label.toLowerCase()}.`);
+    }
+    if (wordCount < Math.round(targetWords * 0.75)) {
+      feedbackParts.push(`Bài viết hiện khoảng ${wordCount} từ, nên mở rộng thêm 2–3 câu ví dụ cụ thể.`);
+    }
+    if (issues.length > 0) {
+      feedbackParts.push(issues[0]);
+    } else if (isSpeaking) {
+      feedbackParts.push("Phát âm rõ ràng, ngữ điệu tự nhiên và dễ nghe.");
+    } else {
+      feedbackParts.push("Ngữ pháp cơ bản chính xác, diễn đạt rõ ý.");
+    }
+
+    return {
+      ok: true,
+      score: suggestedScore,
+      lengthScore: Number(lengthScore.toFixed(1)),
+      keywordScore: Number(keywordScore.toFixed(1)),
+      grammarScore: Number(grammarScore.toFixed(1)),
+      wordCount,
+      sentenceCount,
+      packLabel: pack.label,
+      lengthLabel,
+      matchedKeywords,
+      missingKeywords,
+      issues,
+      explanation,
+      suggestedFeedback: feedbackParts.join(" "),
+    };
+  }
 
   renderAppShell({
     role: "teacher",
@@ -459,6 +658,7 @@ if (sessionUser) {
       el.addEventListener("click", () => {
         stopAudioSimulation();
         state.selectedSubId = el.getAttribute("data-select-sub");
+        resetAiState(state.selectedSubId);
         renderQueue();
         renderDetail();
       });
@@ -553,6 +753,9 @@ if (sessionUser) {
             : ""
         }
       </div>
+
+      <!-- AI-2: Preliminary Grading Assistant -->
+      <div id="ai-grading-root" style="margin-bottom:16px;"></div>
 
       <!-- Quick Rubric Chips -->
       <div style="margin-bottom:16px;">
@@ -775,6 +978,12 @@ if (sessionUser) {
       });
     }
 
+    // Render AI-2 Preliminary Grading Assistant
+    if (String(state.ai.subId) !== String(sub.id)) {
+      resetAiState(sub.id);
+    }
+    renderAiPanel(sub, stu, asg, isSpeaking, speakingProfile);
+
     // Rubric quick-insert chips
     panel.querySelectorAll("[data-rubric-idx]").forEach((chip) => {
       chip.addEventListener("click", () => {
@@ -843,6 +1052,283 @@ if (sessionUser) {
       } finally {
         btn.disabled = false;
       }
+    });
+  }
+
+  function renderAiPanel(sub, stu, asg, isSpeaking, speakingProfile) {
+    const aiRoot = document.getElementById("ai-grading-root");
+    if (!aiRoot) return;
+
+    const { phase, focus, result, errorMessage } = state.ai;
+
+    const headerBar = `
+      <div class="flex items-center justify-between gap-2" style="flex-wrap:wrap;margin-bottom:${phase === "idle" ? "10px" : "12px"};">
+        <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+          <strong style="font-size:13.5px;color:var(--color-ink);">✨ Trợ lý AI chấm điểm sơ bộ</strong>
+          <span class="badge badge-info" style="font-size:11px;">Tham khảo</span>
+        </div>
+        <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+          <select
+            id="ai-focus-select"
+            class="form-select"
+            aria-label="Chọn trọng tâm phân tích AI"
+            style="min-height:32px;padding:4px 10px;width:auto;font-size:12px;"
+            ${phase === "processing" ? "disabled" : ""}
+          >
+            <option value="balanced" ${focus === "balanced" ? "selected" : ""}>Đánh giá toàn diện</option>
+            <option value="vocabulary" ${focus === "vocabulary" ? "selected" : ""}>Ưu tiên Từ vựng &amp; Chủ đề</option>
+            <option value="grammar" ${focus === "grammar" ? "selected" : ""}>Ưu tiên Ngữ pháp &amp; Lỗi</option>
+          </select>
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            id="btn-ai-analyze"
+            style="min-height:32px;padding:0 12px;font-size:12px;"
+            ${phase === "processing" ? "disabled" : ""}
+          >
+            ${
+              phase === "processing"
+                ? "Đang phân tích..."
+                : phase === "result" || phase === "accepted"
+                  ? "↻ Phân tích lại"
+                  : "✨ Phân tích bài nộp"
+            }
+          </button>
+        </div>
+      </div>
+    `;
+
+    let bodyHtml = "";
+
+    if (phase === "idle") {
+      bodyHtml = `
+        <div class="flex items-center justify-between gap-2" style="flex-wrap:wrap;font-size:12.5px;color:var(--color-text-secondary);">
+          <span>Phân tích nhanh độ dài, từ khóa theo chủ đề và các lỗi tiếng Anh phổ biến để gợi ý điểm &amp; nhận xét tham khảo.</span>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-ai-manual" style="min-height:26px;padding:0 8px;font-size:12px;">
+            Bỏ qua &amp; chấm thủ công
+          </button>
+        </div>
+      `;
+    } else if (phase === "processing") {
+      bodyHtml = `
+        <div style="padding:14px;border-radius:var(--radius-md);background:var(--color-surface);border:1px solid var(--color-border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div class="flex items-center gap-3">
+            <span class="spinner" style="width:18px;height:18px;border-width:2px;flex-shrink:0;" aria-hidden="true"></span>
+            <div style="font-size:13px;color:var(--color-ink);">
+              <strong>Đang phân tích bài ${isSpeaking ? "Speaking" : "Writing"}...</strong>
+              <div style="font-size:12px;color:var(--color-text-muted);">Kiểm tra độ dài, từ khóa chủ đề và các lỗi ngữ pháp phổ biến</div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-ai-cancel" style="min-height:30px;padding:0 10px;font-size:12px;">
+            Hủy &amp; chấm thủ công
+          </button>
+        </div>
+      `;
+    } else if (phase === "error") {
+      bodyHtml = `
+        <div class="alert alert-danger" role="alert" style="margin:0;display:flex;flex-direction:column;gap:10px;">
+          <div style="font-size:13px;">
+            <strong>Không thể phân tích tự động:</strong> ${escapeHtml(errorMessage || "Đã xảy ra sự cố khi xử lý nội dung bài nộp.")}
+          </div>
+          <div class="flex gap-2" style="flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-ai-retry" style="min-height:30px;padding:0 12px;font-size:12px;">
+              ↻ Thử phân tích lại
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-ai-manual" style="min-height:30px;padding:0 10px;font-size:12px;">
+              Chuyển sang chấm thủ công
+            </button>
+          </div>
+        </div>
+      `;
+    } else if (phase === "accepted" && result) {
+      bodyHtml = `
+        <div class="alert alert-success" style="margin:0;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <span style="font-size:13px;">
+            ✓ Đã áp dụng điểm gợi ý <strong>${result.score.toFixed(1)} / 10</strong> và nhận xét vào biểu mẫu bên dưới. Hãy kiểm tra lại rồi bấm <strong>Lưu điểm</strong>.
+          </span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-ai-show-result" style="min-height:28px;padding:0 10px;font-size:12px;">
+            Xem lại phân tích
+          </button>
+        </div>
+      `;
+    } else if (phase === "rejected") {
+      bodyHtml = `
+        <div style="padding:10px 12px;border-radius:var(--radius-md);background:var(--color-surface);border:1px solid var(--color-border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <span style="font-size:12.5px;color:var(--color-text-secondary);">
+            Đã bỏ qua gợi ý AI — bạn đang chấm bài thủ công bên dưới.
+          </span>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-ai-retry" style="min-height:26px;padding:0 8px;font-size:12px;color:var(--color-primary);">
+            ✨ Phân tích lại
+          </button>
+        </div>
+      `;
+    } else if (phase === "result" && result) {
+      bodyHtml = `
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <!-- Suggested Score & 3 Sub-metrics -->
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;">
+            <div style="padding:10px 12px;border-radius:var(--radius-md);background:var(--color-primary-bg);border:1px solid var(--color-primary);">
+              <div style="font-size:11px;font-weight:700;color:var(--color-primary);text-transform:uppercase;">Điểm đề xuất</div>
+              <div style="font-size:20px;font-weight:800;color:var(--color-primary);">${result.score.toFixed(1)} / 10</div>
+            </div>
+            <div style="padding:10px 12px;border-radius:var(--radius-md);background:var(--color-surface);border:1px solid var(--color-border);">
+              <div style="font-size:11px;font-weight:700;color:var(--color-text-muted);text-transform:uppercase;">Độ dài (${result.lengthScore}/3.0)</div>
+              <div style="font-size:12.5px;font-weight:600;color:var(--color-ink);margin-top:2px;">${escapeHtml(result.lengthLabel)}</div>
+            </div>
+            <div style="padding:10px 12px;border-radius:var(--radius-md);background:var(--color-surface);border:1px solid var(--color-border);">
+              <div style="font-size:11px;font-weight:700;color:var(--color-text-muted);text-transform:uppercase;">Từ khóa (${result.keywordScore}/3.5)</div>
+              <div style="font-size:12.5px;font-weight:600;color:var(--color-ink);margin-top:2px;">Khớp ${result.matchedKeywords.length} từ · ${escapeHtml(result.packLabel)}</div>
+            </div>
+            <div style="padding:10px 12px;border-radius:var(--radius-md);background:var(--color-surface);border:1px solid var(--color-border);">
+              <div style="font-size:11px;font-weight:700;color:var(--color-text-muted);text-transform:uppercase;">Ngữ pháp (${result.grammarScore}/3.5)</div>
+              <div style="font-size:12.5px;font-weight:600;color:var(--color-ink);margin-top:2px;">${result.issues.length} lưu ý gợi ý</div>
+            </div>
+          </div>
+
+          <!-- Keywords -->
+          <div style="padding:10px 12px;border-radius:var(--radius-md);background:var(--color-surface);border:1px solid var(--color-border);">
+            <div style="font-size:12px;font-weight:700;color:var(--color-text-muted);margin-bottom:6px;">TỪ KHÓA PHÁT HIỆN &amp; GỢI Ý BỔ SUNG</div>
+            <div class="flex gap-1" style="flex-wrap:wrap;">
+              ${
+                result.matchedKeywords.length > 0
+                  ? result.matchedKeywords.map((kw) => `<span class="badge badge-success">✓ ${escapeHtml(kw)}</span>`).join("")
+                  : `<span class="badge badge-amber">Chưa thấy từ khóa chủ đề nổi bật</span>`
+              }
+              ${result.missingKeywords.map((kw) => `<span class="badge badge-neutral">+ Gợi ý: ${escapeHtml(kw)}</span>`).join("")}
+            </div>
+          </div>
+
+          <!-- Common Issues -->
+          <div style="padding:10px 12px;border-radius:var(--radius-md);background:var(--color-surface);border:1px solid var(--color-border);">
+            <div style="font-size:12px;font-weight:700;color:var(--color-text-muted);margin-bottom:6px;">KIỂM TRA LỖI PHỔ BIẾN</div>
+            ${
+              result.issues.length > 0
+                ? `<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.6;color:var(--color-ink);">
+                    ${result.issues.map((it) => `<li>${escapeHtml(it)}</li>`).join("")}
+                   </ul>`
+                : `<div style="font-size:13px;color:var(--color-success);">✓ Không phát hiện lỗi chính tả hay ngữ pháp cơ bản.</div>`
+            }
+          </div>
+
+          <!-- Explanation + Draft Feedback -->
+          <div style="padding:10px 12px;border-radius:var(--radius-md);background:var(--color-surface);border:1px dashed var(--color-primary);">
+            <div style="font-size:12px;font-weight:700;color:var(--color-primary);margin-bottom:4px;">GIẢI THÍCH CÁCH CHẤM</div>
+            <p style="font-size:12.5px;line-height:1.6;color:var(--color-text-secondary);margin:0 0 8px 0;">${escapeHtml(result.explanation)}</p>
+            <div style="font-size:12px;font-weight:700;color:var(--color-ink);margin-bottom:4px;">NHẬN XÉT GỢI Ý:</div>
+            <p style="font-size:13px;line-height:1.6;color:var(--color-ink);margin:0;">"${escapeHtml(result.suggestedFeedback)}"</p>
+          </div>
+
+          <!-- Accept / Edit / Reject Actions -->
+          <div class="flex items-center gap-2" style="flex-wrap:wrap;justify-content:flex-end;">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-ai-reject" style="min-height:34px;font-size:12.5px;">
+              ✕ Bỏ qua (Chấm thủ công)
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-ai-edit" style="min-height:34px;font-size:12.5px;">
+              ✎ Sửa trước khi lưu
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-ai-accept" style="min-height:34px;font-size:12.5px;">
+              ✓ Chấp nhận gợi ý
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    aiRoot.innerHTML = `
+      <div
+        style="padding:14px 16px;border-radius:var(--radius-md);background:var(--color-surface-subtle);border:1px solid var(--color-border);"
+      >
+        ${headerBar}
+        ${bodyHtml}
+      </div>
+    `;
+
+    const runAnalysis = () => {
+      if (state.ai.timerId) {
+        clearTimeout(state.ai.timerId);
+        state.ai.timerId = null;
+      }
+      state.ai.subId = sub.id;
+      state.ai.phase = "processing";
+      state.ai.errorMessage = "";
+      renderAiPanel(sub, stu, asg, isSpeaking, speakingProfile);
+
+      state.ai.timerId = setTimeout(() => {
+        state.ai.timerId = null;
+        if (String(state.selectedSubId) !== String(sub.id)) return;
+
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          state.ai.phase = "error";
+          state.ai.errorMessage = "Mất kết nối mạng tạm thời. Bạn có thể thử lại hoặc chấm thủ công bên dưới.";
+          renderAiPanel(sub, stu, asg, isSpeaking, speakingProfile);
+          return;
+        }
+
+        const output = analyzeSubmissionWithAI(sub, stu, asg, isSpeaking, speakingProfile, state.ai.focus);
+        if (!output.ok) {
+          state.ai.phase = "error";
+          state.ai.errorMessage = output.errorMessage;
+        } else {
+          state.ai.phase = "result";
+          state.ai.result = output;
+        }
+        renderAiPanel(sub, stu, asg, isSpeaking, speakingProfile);
+      }, 650);
+    };
+
+    const applyToForm = (focusFeedback = false) => {
+      if (!state.ai.result) return;
+      const scoreEl = document.getElementById("gr-score");
+      const fbEl = document.getElementById("gr-feedback");
+      if (scoreEl) {
+        scoreEl.value = state.ai.result.score;
+        scoreEl.classList.remove("is-invalid");
+        document.getElementById("err-gr-score")?.classList.add("hidden");
+      }
+      if (fbEl) {
+        fbEl.value = state.ai.result.suggestedFeedback;
+        fbEl.classList.remove("is-invalid");
+        document.getElementById("err-gr-feedback")?.classList.add("hidden");
+      }
+      state.ai.phase = "accepted";
+      renderAiPanel(sub, stu, asg, isSpeaking, speakingProfile);
+
+      if (focusFeedback && fbEl) {
+        fbEl.focus();
+        fbEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        showToast("Đã điền gợi ý vào biểu mẫu — mời bạn chỉnh sửa trước khi lưu.", "success");
+      } else {
+        showToast(`Đã áp dụng điểm đề xuất ${state.ai.result.score.toFixed(1)}/10 & nhận xét gợi ý!`, "success");
+      }
+    };
+
+    const switchToManual = () => {
+      if (state.ai.timerId) {
+        clearTimeout(state.ai.timerId);
+        state.ai.timerId = null;
+      }
+      state.ai.phase = "rejected";
+      renderAiPanel(sub, stu, asg, isSpeaking, speakingProfile);
+      const scoreEl = document.getElementById("gr-score");
+      if (scoreEl) scoreEl.focus();
+    };
+
+    document.getElementById("ai-focus-select")?.addEventListener("change", (e) => {
+      state.ai.focus = e.target.value;
+      if (state.ai.phase === "result" || state.ai.phase === "accepted") {
+        runAnalysis();
+      }
+    });
+    document.getElementById("btn-ai-analyze")?.addEventListener("click", runAnalysis);
+    document.getElementById("btn-ai-retry")?.addEventListener("click", runAnalysis);
+    document.getElementById("btn-ai-cancel")?.addEventListener("click", switchToManual);
+    document.getElementById("btn-ai-manual")?.addEventListener("click", switchToManual);
+    document.getElementById("btn-ai-reject")?.addEventListener("click", switchToManual);
+    document.getElementById("btn-ai-accept")?.addEventListener("click", () => applyToForm(false));
+    document.getElementById("btn-ai-edit")?.addEventListener("click", () => applyToForm(true));
+    document.getElementById("btn-ai-show-result")?.addEventListener("click", () => {
+      state.ai.phase = "result";
+      renderAiPanel(sub, stu, asg, isSpeaking, speakingProfile);
     });
   }
 
