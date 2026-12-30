@@ -63,8 +63,8 @@ if (sessionUser) {
       minutesInput: "30",
       priority: "balanced", // balanced | vocab | quiz
       validationError: "",
-      step: "input", // input | validation_error | processing | ready
-      analysisMeta: null,
+      step: "input", // input | validation_error | processing | result
+      result: null,
     },
   };
 
@@ -142,12 +142,131 @@ if (sessionUser) {
     return "";
   }
 
+  function splitStageMinutes(totalMinutes, ratios) {
+    const m1 = Math.max(3, Math.round(totalMinutes * ratios[0]));
+    const m2 = Math.max(3, Math.round(totalMinutes * ratios[1]));
+    const m3 = Math.max(2, totalMinutes - m1 - m2);
+    const diff = totalMinutes - (m1 + m2 + m3);
+    return [m1 + diff, m2, m3];
+  }
+
+  function buildAiRoadmap(totalMinutes, priorityKey) {
+    const priorityMeta = AI_PRIORITY_META[priorityKey] || AI_PRIORITY_META.balanced;
+    const activeCards = state.flashcards.filter((c) => c.status !== "archived");
+    const reviewCards = activeCards.filter((c) => !c.remembered);
+
+    const setMap = new Map(state.vocabSets.map((s) => [String(s.id), s]));
+    const reviewBySet = new Map();
+    for (const card of reviewCards) {
+      const key = String(card.setId);
+      if (!reviewBySet.has(key)) reviewBySet.set(key, []);
+      reviewBySet.get(key).push(card);
+    }
+
+    let topSetId = null;
+    let topSetCards = [];
+    for (const [setId, list] of reviewBySet.entries()) {
+      if (list.length > topSetCards.length) {
+        topSetId = setId;
+        topSetCards = list;
+      }
+    }
+
+    const fallbackSet = state.vocabSets.find((s) => s.status !== "archived") || null;
+    const topSetObj = (topSetId && setMap.get(topSetId)) || fallbackSet;
+    const topSetTitle = topSetObj ? topSetObj.title : "Tất cả bộ từ vựng IPA";
+    const topSetLevel = topSetObj ? topSetObj.level : state.user.level || "B1";
+    const sampleReviewWords = (topSetCards.length > 0 ? topSetCards : reviewCards)
+      .slice(0, 4)
+      .map((c) => c.word);
+
+    const quizMap = new Map(state.quizzes.map((q) => [String(q.id), q]));
+    const lowestQuizResult =
+      state.quizResults.length > 0
+        ? state.quizResults.reduce((min, cur) =>
+            (Number(cur.score) || 0) < (Number(min.score) || 0) ? cur : min
+          )
+        : null;
+
+    const targetQuizObj =
+      (lowestQuizResult && quizMap.get(String(lowestQuizResult.quizId))) ||
+      state.quizzes.find((q) => q.status !== "archived") ||
+      null;
+    const targetQuizTitle = targetQuizObj ? targetQuizObj.title : "Trắc nghiệm từ vựng tổng hợp";
+    const lowestScore = lowestQuizResult ? Number(lowestQuizResult.score).toFixed(1) : null;
+
+    const [m1, m2, m3] = splitStageMinutes(totalMinutes, priorityMeta.ratios);
+
+    const stageVocab = {
+      id: "stage-vocab",
+      stepLabel: "Chặng 1",
+      title: `Ôn Flashcard IPA: ${topSetTitle}`,
+      minutes: m1,
+      goal:
+        reviewCards.length > 0
+          ? `Lật 3D & nghe phát âm IPA cho ${reviewCards.length} từ đang đánh dấu Cần ôn (ưu tiên bộ "${topSetTitle}": ${sampleReviewWords.join(", ")}).`
+          : `Ôn củng cố nhanh bộ "${topSetTitle}" (${topSetLevel}) và dùng AI-1 tạo thêm câu ví dụ ngữ cảnh.`,
+      href: "student-flashcard.html",
+      ctaLabel: "Mở Flashcard →",
+      badgeText: reviewCards.length > 0 ? `${reviewCards.length} từ Cần ôn` : "Củng cố IPA",
+    };
+
+    const stageQuiz = {
+      id: "stage-quiz",
+      stepLabel: "Chặng 2",
+      title: `Luyện Quiz cải thiện điểm: ${targetQuizTitle}`,
+      minutes: m2,
+      goal:
+        lowestScore !== null
+          ? `Làm lại bài "${targetQuizTitle}" (điểm thấp nhất hiện tại ${lowestScore}/10), đọc kỹ hộp giải thích câu sai để vượt mốc 8.5/10.`
+          : `Hoàn thành bài "${targetQuizTitle}" với đồng hồ đếm ngược để thiết lập mốc điểm Quiz đầu tiên.`,
+      href: "student-quiz.html",
+      ctaLabel: "Làm Quiz ngay →",
+      badgeText: lowestScore !== null ? `Điểm thấp nhất: ${lowestScore}/10` : "Quiz mới",
+    };
+
+    const stageConsolidate = {
+      id: "stage-consolidate",
+      stepLabel: "Chặng 3",
+      title: "Luyện nghe Transcript & củng cố phản xạ",
+      minutes: m3,
+      goal: `Nghe 1 bài điền từ cấp độ ${state.user.level || "B1"}, bật Transcript đối chiếu từ khóa và giữ chuỗi Streak ${Number(state.user.streak) || 0} ngày.`,
+      href: "student-listening.html",
+      ctaLabel: "Mở Luyện nghe →",
+      badgeText: `Streak ${Number(state.user.streak) || 0} ngày`,
+    };
+
+    const orderedStages =
+      priorityKey === "quiz"
+        ? [
+            { ...stageQuiz, stepLabel: "Chặng 1" },
+            { ...stageVocab, stepLabel: "Chặng 2" },
+            { ...stageConsolidate, stepLabel: "Chặng 3" },
+          ]
+        : [stageVocab, stageQuiz, stageConsolidate];
+
+    return {
+      studentId: state.user.id,
+      totalMinutes,
+      priority: priorityKey,
+      priorityLabel: priorityMeta.label,
+      recommendedSet: {
+        title: topSetTitle,
+        level: topSetLevel,
+        reviewCount: topSetCards.length || reviewCards.length,
+        totalReviewCount: reviewCards.length,
+        sampleWords: sampleReviewWords,
+      },
+      stages: orderedStages,
+    };
+  }
+
   function runAiRoadmap() {
     const err = validateRoadmapMinutes(state.ai.minutesInput);
     if (err) {
       state.ai.validationError = err;
       state.ai.step = "validation_error";
-      state.ai.analysisMeta = null;
+      state.ai.result = null;
       showToast("Vui lòng nhập thời lượng rảnh hợp lệ (10–180 phút).", "error");
       renderDashboard();
       document.getElementById("sd-ai-minutes")?.focus();
@@ -160,7 +279,7 @@ if (sessionUser) {
     }
 
     const totalMinutes = Number(String(state.ai.minutesInput).trim());
-    const priorityMeta = AI_PRIORITY_META[state.ai.priority] || AI_PRIORITY_META.balanced;
+    const priorityKey = state.ai.priority;
 
     state.ai.validationError = "";
     state.ai.step = "processing";
@@ -168,14 +287,8 @@ if (sessionUser) {
 
     aiProcessingTimer = setTimeout(() => {
       aiProcessingTimer = null;
-      const reviewCount = state.flashcards.filter((c) => c.status !== "archived" && !c.remembered).length;
-      state.ai.analysisMeta = {
-        totalMinutes,
-        priorityLabel: priorityMeta.label,
-        reviewCount,
-        quizCount: state.quizResults.length,
-      };
-      state.ai.step = "ready";
+      state.ai.result = buildAiRoadmap(totalMinutes, priorityKey);
+      state.ai.step = "result";
       renderDashboard();
     }, 520);
   }
@@ -183,7 +296,7 @@ if (sessionUser) {
   function getAiStepNum() {
     if (state.ai.step === "validation_error") return 2;
     if (state.ai.step === "processing") return 3;
-    if (state.ai.step === "ready") return 4;
+    if (state.ai.step === "result") return 4;
     return 1;
   }
 
@@ -222,17 +335,50 @@ if (sessionUser) {
           </div>
         </div>
       `;
-    } else if (state.ai.step === "ready" && state.ai.analysisMeta) {
-      const meta = state.ai.analysisMeta;
+    } else if (state.ai.step === "result" && state.ai.result) {
+      const res = state.ai.result;
+      const stagesHtml = res.stages
+        .map(
+          (st) => `
+          <article class="sd-ai-stage-card">
+            <div class="sd-ai-stage-top">
+              <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+                <span class="badge badge-teal">${escapeHtml(st.stepLabel)} · ${st.minutes} phút</span>
+                <span class="badge badge-neutral">${escapeHtml(st.badgeText)}</span>
+              </div>
+              <a class="btn btn-secondary btn-sm sd-ai-stage-link" href="${escapeHtml(st.href)}">${escapeHtml(st.ctaLabel)}</a>
+            </div>
+            <h3 class="sd-ai-stage-title">${escapeHtml(st.title)}</h3>
+            <p class="text-caption sd-ai-stage-goal">${escapeHtml(st.goal)}</p>
+          </article>`
+        )
+        .join("");
+
       bodyHtml = `
-        <div class="sf-ai-block" role="status">
-          <div class="sf-ai-block-title">
-            <span>ĐÃ PHÂN TÍCH DỮ LIỆU HỌC TẬP THẬT</span>
-            <span class="badge badge-info">${meta.totalMinutes} phút · ${escapeHtml(meta.priorityLabel)}</span>
+        <div class="sf-ai-result-wrap">
+          <div class="sf-ai-block sf-ai-usage-box">
+            <div class="sf-ai-block-title">
+              <span>BỘ FLASHCARD ƯU TIÊN LUYỆN LẠI HÔM NAY</span>
+              <span class="badge badge-amber">CEFR ${escapeHtml(res.recommendedSet.level)}</span>
+            </div>
+            <div class="sd-ai-rec-row">
+              <div>
+                <strong style="color:var(--color-ink);font-size:15px;">${escapeHtml(res.recommendedSet.title)}</strong>
+                <p class="text-caption mt-2">
+                  Còn <strong>${res.recommendedSet.totalReviewCount} từ Cần ôn</strong>${
+                    res.recommendedSet.sampleWords.length > 0
+                      ? ` · Từ ưu tiên: <strong>${escapeHtml(res.recommendedSet.sampleWords.join(", "))}</strong>`
+                      : ""
+                  }
+                </p>
+              </div>
+              <a class="btn btn-accent btn-sm" href="student-flashcard.html">Luyện bộ này →</a>
+            </div>
           </div>
-          <p class="text-body">
-            Phát hiện <strong>${meta.reviewCount} từ Cần ôn</strong> và <strong>${meta.quizCount} kết quả Quiz</strong> — sẵn sàng tạo kế hoạch 3 chặng cá nhân hóa.
-          </p>
+
+          <div class="sd-ai-stages-list">
+            ${stagesHtml}
+          </div>
         </div>
       `;
     }
