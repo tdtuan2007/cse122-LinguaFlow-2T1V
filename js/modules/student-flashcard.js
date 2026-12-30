@@ -53,6 +53,274 @@ if (sessionUser) {
     vocab: "Từ vựng (vocab)",
   };
 
+  // Curated rule-based contextual lexicon for seed cards (zero paid LLM calls)
+  const AI_LEXICON_DB = {
+    sibling: {
+      synonyms: [
+        { word: "brother or sister", nuance: "cách nói trực tiếp trong giao tiếp" },
+        { word: "kin", nuance: "trang trọng, học thuật hơn (họ hàng ruột thịt)" },
+        { word: "twin / older sibling", nuance: "mở rộng cụm từ tự nhiên theo độ tuổi" },
+      ],
+      contexts: {
+        communication: {
+          examples: [
+            "Do you have any siblings, or are you an only child?",
+            "My younger sibling and I always call each other on Sunday evenings.",
+          ],
+          usageNote:
+            "Dùng dạng số nhiều 'siblings' khi hỏi chung chung về anh chị em trong hội thoại mà không cần phân biệt giới tính.",
+        },
+        academic: {
+          examples: [
+            "Several sociological studies examine how sibling relationships shape emotional intelligence.",
+            "Growing up with an older sibling often accelerates early language acquisition.",
+          ],
+          usageNote:
+            "Trong văn học thuật, 'sibling' thường đi kèm danh từ ghép như 'sibling rivalry', 'sibling bond' hoặc 'sibling dynamics'.",
+        },
+        work: {
+          examples: [
+            "I will take Friday off to attend my sibling's graduation ceremony.",
+            "Our company family-leave policy also covers urgent care for a close sibling.",
+          ],
+          usageNote:
+            "Dùng 'sibling' trong email công việc hoặc hồ sơ nhân sự để giữ cách diễn đạt trung lập, trang trọng và gọn gàng.",
+        },
+      },
+    },
+    "extended family": {
+      synonyms: [
+        { word: "relatives", nuance: "người thân họ hàng nói chung" },
+        { word: "wider family", nuance: "gia đình mở rộng, tự nhiên trong nói & viết" },
+        { word: "family network", nuance: "mạng lưới gia đình (ngữ cảnh học thuật/xã hội)" },
+      ],
+      contexts: {
+        communication: {
+          examples: [
+            "Our whole extended family rents a big house by the beach every summer.",
+            "It is noisy when my extended family gets together, but everyone has a great time.",
+          ],
+          usageNote:
+            "Thường đi với các động từ 'gather with', 'get together with' hoặc 'stay close to' khi kể về dịp lễ Tết.",
+        },
+        academic: {
+          examples: [
+            "In many Asian societies, the extended family plays a vital role in childcare and elder support.",
+            "Urbanization has gradually shifted household structures from the extended family to the nuclear family.",
+          ],
+          usageNote:
+            "Thường được đối chiếu trực tiếp với 'nuclear family' (gia đình hạt nhân) trong bài luận IELTS/học thuật chủ đề xã hội.",
+        },
+        work: {
+          examples: [
+            "Flexible remote hours help employees balance demanding projects with extended family commitments.",
+            "Several colleagues are traveling back to their hometowns to celebrate with their extended family.",
+          ],
+          usageNote:
+            "Dùng kết hợp 'extended family commitments / responsibilities' khi trao đổi lịch nghỉ phép hoặc chế độ phúc lợi.",
+        },
+      },
+    },
+    deadline: {
+      synonyms: [
+        { word: "due date", nuance: "ngày đến hạn nộp bài/công việc" },
+        { word: "time limit", nuance: "giới hạn thời gian hoàn thành" },
+        { word: "cutoff", nuance: "mốc chốt cuối cùng (công sở/hệ thống)" },
+      ],
+      contexts: {
+        communication: {
+          examples: [
+            "I cannot go out tonight because I have a tight deadline tomorrow morning.",
+            "Did you manage to beat the deadline for registering the course?",
+          ],
+          usageNote:
+            "Ghi nhớ 3 collocation thông dụng: 'meet a deadline' (kịp hạn), 'miss a deadline' (trễ hạn), 'tight deadline' (hạn gấp).",
+        },
+        academic: {
+          examples: [
+            "Students must submit their final research paper before the official deadline to avoid penalties.",
+            "Setting intermediate milestones prevents last-minute stress ahead of an assignment deadline.",
+          ],
+          usageNote:
+            "Trong môi trường đại học, hay kết hợp 'assignment deadline', 'submission deadline' và 'request a deadline extension'.",
+        },
+        work: {
+          examples: [
+            "Let's confirm the sprint deadline today so every developer can plan their tasks.",
+            "We delivered the client prototype two days ahead of the agreed deadline.",
+          ],
+          usageNote:
+            "Dùng 'ahead of the deadline' (trước hạn) hoặc 'push back the deadline' (lùi hạn) để giao tiếp chuyên nghiệp trong nhóm.",
+        },
+      },
+    },
+    collaborate: {
+      synonyms: [
+        { word: "cooperate", nuance: "hợp tác hỗ trợ lẫn nhau" },
+        { word: "team up", nuance: "phối hợp theo nhóm (tự nhiên, giao tiếp)" },
+        { word: "partner with", nuance: "đồng hành đối tác (công việc/dự án)" },
+      ],
+      contexts: {
+        communication: {
+          examples: [
+            "Let's collaborate on the class video so we can finish it faster and make it fun.",
+            "I love collaborating with friends who bring fresh creative ideas.",
+          ],
+          usageNote:
+            "Cấu trúc chuẩn: 'collaborate with + người/nhóm + on + dự án/nhiệm vụ' (luôn đi kèm giới từ 'with' và 'on').",
+        },
+        academic: {
+          examples: [
+            "Universities increasingly collaborate with international labs to publish high-impact research.",
+            "Peer learning encourages students to collaborate effectively while solving complex case studies.",
+          ],
+          usageNote:
+            "Kết hợp trạng từ học thuật như 'collaborate closely / effectively / across disciplines' để nâng điểm bài viết B1–B2.",
+        },
+        work: {
+          examples: [
+            "Frontend and UX designers collaborate daily through Figma and Git pull requests.",
+            "Our engineering squad will collaborate with the QA team before the Friday release.",
+          ],
+          usageNote:
+            "Rất phổ biến trong CV và phỏng vấn: 'collaborate cross-functionally with...' (phối hợp liên phòng ban).",
+        },
+      },
+    },
+    "boarding pass": {
+      synonyms: [
+        { word: "flight pass", nuance: "thẻ lên chuyến bay (giao tiếp ngắn gọn)" },
+        { word: "boarding card", nuance: "cách gọi tương đương chuẩn Anh-Anh" },
+        { word: "e-ticket pass", nuance: "thẻ lên máy bay điện tử trên điện thoại" },
+      ],
+      contexts: {
+        communication: {
+          examples: [
+            "Could you show me your boarding pass and passport, please?",
+            "I downloaded my mobile boarding pass so I do not have to wait at the check-in desk.",
+          ],
+          usageNote:
+            "Dùng với động từ 'print / scan / download / show a boarding pass' trong mọi tình huống giao tiếp tại sân bay.",
+        },
+        academic: {
+          examples: [
+            "Digital boarding passes significantly reduce paper waste across modern aviation hubs.",
+            "Biometric airport systems are gradually replacing the traditional printed boarding pass.",
+          ],
+          usageNote:
+            "Trong bài luận công nghệ & du lịch, hay dùng cụm 'digital boarding pass' hoặc 'mobile boarding pass'.",
+        },
+        work: {
+          examples: [
+            "Please keep your boarding pass receipt to claim travel reimbursement after the business trip.",
+            "The travel coordinator emailed my boarding pass two hours before departure.",
+          ],
+          usageNote:
+            "Trong công tác công ty, thường đi kèm 'boarding pass stub / receipt' khi thanh toán chi phí công tác.",
+        },
+      },
+    },
+    interface: {
+      synonyms: [
+        { word: "UI / layout", nuance: "giao diện người dùng trong phần mềm" },
+        { word: "front end", nuance: "lớp tương tác phía người dùng" },
+        { word: "dashboard", nuance: "bảng điều khiển trực quan (tùy ngữ cảnh app)" },
+      ],
+      contexts: {
+        communication: {
+          examples: [
+            "This language app has a clean interface, so my parents figured it out right away.",
+            "I switched the interface to Dark Mode because it feels much easier on my eyes at night.",
+          ],
+          usageNote:
+            "Thường đi với tính từ mô tả trải nghiệm: 'clean / intuitive / user-friendly / responsive interface'.",
+        },
+        academic: {
+          examples: [
+            "Human-computer interaction studies show that a cluttered interface increases cognitive load.",
+            "The paper proposes an adaptive interface that personalizes study cues for B1–B2 learners.",
+          ],
+          usageNote:
+            "Trong tài liệu CNTT & học thuật, 'interface' còn mang nghĩa giao diện lập trình ('API / system interface').",
+        },
+        work: {
+          examples: [
+            "We redesigned the mobile interface so every touch target meets the 44px accessibility guideline.",
+            "The client praised how fast our team refined the checkout interface after usability testing.",
+          ],
+          usageNote:
+            "Khi báo cáo dự án web, kết hợp 'user interface (UI)', 'responsive interface', hoặc 'interface specification'.",
+        },
+      },
+    },
+    nutritious: {
+      synonyms: [
+        { word: "wholesome", nuance: "lành mạnh, bổ dưỡng tự nhiên" },
+        { word: "nourishing", nuance: "nuôi dưỡng cơ thể tốt, sắc thái trang trọng" },
+        { word: "nutrient-rich", nuance: "giàu dưỡng chất (học thuật/dinh dưỡng)" },
+      ],
+      contexts: {
+        communication: {
+          examples: [
+            "Even when I am busy with exams, I try to cook a quick, nutritious meal at home.",
+            "Fresh fruit and yogurt make a much more nutritious snack than potato chips.",
+          ],
+          usageNote:
+            "Là tính từ đứng trước danh từ chỉ thực phẩm/bữa ăn: 'a nutritious breakfast / meal / snack / diet'.",
+        },
+        academic: {
+          examples: [
+            "Access to affordable, nutritious food is a primary determinant of public health outcomes.",
+            "Nutritionists emphasize that a balanced and nutritious diet supports long-term memory retention.",
+          ],
+          usageNote:
+            "Tránh nhầm lẫn 'nutritious' (bổ dưỡng — nói về thức ăn) với 'nutritional' (thuộc về dinh dưỡng, VD: nutritional value).",
+        },
+        work: {
+          examples: [
+            "The company canteen introduced more nutritious lunch options to boost afternoon productivity.",
+            "Our wellness program shares simple recipes for nutritious office lunches under 15 minutes.",
+          ],
+          usageNote:
+            "Phù hợp khi trao đổi về phúc lợi nhân viên ('workplace wellness') hoặc nội dung marketing ngành thực phẩm.",
+        },
+      },
+    },
+    accomplish: {
+      synonyms: [
+        { word: "achieve", nuance: "đạt được mục tiêu lớn (phổ biến nhất)" },
+        { word: "complete", nuance: "hoàn tất trọn vẹn nhiệm vụ" },
+        { word: "fulfill", nuance: "thực hiện trọn vẹn cam kết/kế hoạch" },
+      ],
+      contexts: {
+        communication: {
+          examples: [
+            "I feel so proud of everything we managed to accomplish together this semester.",
+            "Breaking a huge goal into small daily steps makes it much easier to accomplish.",
+          ],
+          usageNote:
+            "Là ngoại động từ (cần tân ngữ trực tiếp): 'accomplish a goal / task / mission / milestone'.",
+        },
+        academic: {
+          examples: [
+            "Consistent spaced repetition enables learners to accomplish higher vocabulary retention rates.",
+            "The study evaluates how effectively autonomous study tools help students accomplish course objectives.",
+          ],
+          usageNote:
+            "Dùng dạng danh từ 'accomplishment' (thành tựu) hoặc phân từ 'accomplished' (tài giỏi) để đa dạng hóa câu viết học thuật.",
+        },
+        work: {
+          examples: [
+            "Our team accomplished all sprint milestones two days before the final demo.",
+            "Clear priorities help engineers accomplish high-impact features without burning out.",
+          ],
+          usageNote:
+            "Rất mạnh khi viết mô tả thành tích công việc (resume/review): 'accomplished 100% on-time delivery...'.",
+        },
+      },
+    },
+  };
+
   const state = {
     user: sessionUser,
     topics: [],
@@ -70,8 +338,8 @@ if (sessionUser) {
       context: "communication", // communication | academic | work
       situation: "",
       validationError: "",
-      step: "input", // input | validation_error | processing | ready
-      analysisSummary: null,
+      step: "input", // input | validation_error | processing | result
+      result: null,
     },
   };
 
@@ -200,7 +468,7 @@ if (sessionUser) {
     }
     state.ai.validationError = "";
     state.ai.step = "input";
-    state.ai.analysisSummary = null;
+    state.ai.result = null;
   }
 
   function ensureAiSyncedToCard(card) {
@@ -210,6 +478,150 @@ if (sessionUser) {
       state.ai.situation = "";
       resetAiTransientState();
     }
+  }
+
+  // Rule-based AI-1 generator: works for all seed cards AND any teacher-created card
+  function generateAiVocabContext(card, contextKey, customSituation = "") {
+    const word = String(card.word || "").trim();
+    const key = word.toLowerCase();
+    const pos = String(card.partOfSpeech || "noun").toLowerCase();
+    const posVi = POS_LABEL_VI[pos] || POS_LABEL_VI.vocab;
+    const setMeta = getSetInfo(card.setId);
+    const cefr = setMeta?.level || "B1";
+    const ctxMeta = AI_CONTEXT_META[contextKey] || AI_CONTEXT_META.communication;
+    const trimmedSit = customSituation.trim();
+
+    let examples = [];
+    let usageNote = "";
+    let synonyms = [];
+
+    const curated = AI_LEXICON_DB[key];
+    if (curated && curated.contexts[contextKey]) {
+      const ctxData = curated.contexts[contextKey];
+      examples = [...ctxData.examples];
+      usageNote = ctxData.usageNote;
+      synonyms = [...curated.synonyms];
+    } else {
+      if (pos === "verb") {
+        const templates = {
+          communication: [
+            `I try to ${word} clearly whenever I talk with my classmates.`,
+            `Can you show me how you usually ${word} in daily conversations?`,
+          ],
+          academic: [
+            `Researchers aim to ${word} key findings accurately in their final report.`,
+            `Students at CEFR ${cefr} should practice how to ${word} ideas in structured essays.`,
+          ],
+          work: [
+            `Our team plans to ${word} this requirement before the weekly review meeting.`,
+            `Learning how to ${word} efficiently helps you stand out during a job interview.`,
+          ],
+        };
+        examples = templates[contextKey] || templates.communication;
+        usageNote = `Động từ "${word}" (${card.meaning}): chú ý chia thì phù hợp và kết hợp trạng từ/tân ngữ theo ngữ cảnh ${ctxMeta.label.toLowerCase()}.`;
+        synonyms = [
+          { word: "perform / carry out", nuance: "cụm động từ thay thế thông dụng" },
+          { word: "manage to do", nuance: "nhấn mạnh kết quả thực hiện (giao tiếp)" },
+          { word: "execute", nuance: "sắc thái trang trọng trong công việc/học thuật" },
+        ];
+      } else if (pos === "adjective") {
+        const templates = {
+          communication: [
+            `Everyone agreed that the experience was surprisingly ${word} and memorable.`,
+            `Choosing a more ${word} option makes everyday life much simpler.`,
+          ],
+          academic: [
+            `The study highlights why a ${word} approach produces stronger long-term outcomes.`,
+            `Evidence suggests that maintaining ${word} habits directly improves student focus.`,
+          ],
+          work: [
+            `Our manager recommended a more ${word} solution to improve team efficiency.`,
+            `Presenting a clear and ${word} proposal leaves a strong impression on clients.`,
+          ],
+        };
+        examples = templates[contextKey] || templates.communication;
+        usageNote = `Tính từ "${word}" (${card.meaning}): thường đứng trước danh từ hoặc sau động từ nối (be/seem/become) trong câu ${ctxMeta.register}.`;
+        synonyms = [
+          { word: "beneficial", nuance: "có ích, sắc thái học thuật (B2)" },
+          { word: "effective", nuance: "hiệu quả, phổ biến trong công việc" },
+          { word: "valuable", nuance: "đáng giá, dùng tốt trong cả nói và viết" },
+        ];
+      } else {
+        const templates = {
+          communication: [
+            `We talked about "${word}" during our study group this afternoon.`,
+            `Understanding the right ${word} makes daily English conversations much smoother.`,
+          ],
+          academic: [
+            `In this essay, the concept of ${word} is analyzed from a practical student perspective.`,
+            `Mastering core vocabulary such as "${word}" strengthens academic writing at level ${cefr}.`,
+          ],
+          work: [
+            `Please double-check the ${word} details before sending our update to the team.`,
+            `Clear communication about ${word} helps colleagues stay aligned on project goals.`,
+          ],
+        };
+        examples = templates[contextKey] || templates.communication;
+        usageNote = `Danh từ "${word}" (${card.meaning}): kết hợp với mạo từ/tính từ phù hợp và các động từ đi kèm (collocation) trong bối cảnh ${ctxMeta.label.toLowerCase()}.`;
+        synonyms = [
+          { word: "key term", nuance: "khái niệm trọng tâm trong chủ đề" },
+          { word: "core element", nuance: "yếu tố cốt lõi (học thuật/công việc)" },
+          { word: "related expression", nuance: "cách diễn đạt gần nghĩa tùy ngữ cảnh" },
+        ];
+      }
+    }
+
+    if (trimmedSit) {
+      const sitLower = trimmedSit.toLowerCase();
+      let sitEn = "this target scenario";
+      if (/phỏng vấn|interview|xin việc|cv/.test(sitLower)) {
+        sitEn = "a job interview";
+      } else if (/thuyết trình|presentation|báo cáo|bảo vệ/.test(sitLower)) {
+        sitEn = "a class presentation";
+      } else if (/ielts|luận|essay|thi|exam|học thuật/.test(sitLower)) {
+        sitEn = "an IELTS writing task";
+      } else if (/sân bay|du lịch|khách sạn|travel|airport|hotel/.test(sitLower)) {
+        sitEn = "an international trip";
+      } else if (/họp|meeting|nhóm|team|dự án|project/.test(sitLower)) {
+        sitEn = "a team project meeting";
+      } else if (/email|thư|khách hàng|client/.test(sitLower)) {
+        sitEn = "a professional email";
+      } else if (/gia đình|bạn bè|hàng ngày|cafe|mua sắm/.test(sitLower)) {
+        sitEn = "an everyday conversation";
+      } else if (/^[a-zA-Z0-9\s,'-]+$/.test(trimmedSit)) {
+        sitEn = trimmedSit;
+      }
+
+      if (pos === "verb") {
+        examples[1] = `During ${sitEn}, you can naturally ${word} to express "${card.meaning}" with confidence.`;
+      } else if (pos === "adjective") {
+        examples[1] = `In ${sitEn}, describing something as "${word}" clearly conveys "${card.meaning}".`;
+      } else {
+        examples[1] = `When preparing for ${sitEn}, using "${word}" accurately helps highlight "${card.meaning}".`;
+      }
+      usageNote = `${usageNote} (Đã điều chỉnh ngữ cảnh riêng theo tình huống: "${trimmedSit}".)`;
+    }
+
+    const explanation = [
+      `• Phân tích từ loại & cấp độ: "${word}" là ${posVi} thuộc bộ từ cấp độ CEFR ${cefr} — cấu trúc câu ví dụ được giữ độ dài vừa phải, đúng trọng tâm ngữ pháp ${cefr}.`,
+      `• Lý do chọn ngữ cảnh "${ctxMeta.label}": AI chọn sắc thái ${ctxMeta.register}, câu ví dụ mang tính ${ctxMeta.tone}${
+        trimmedSit ? ` và lồng ghép mục tiêu cá nhân "${trimmedSit}" vào câu ví dụ #2.` : "."
+      }`,
+      `• Lý do chọn 3 từ đồng nghĩa (${synonyms.map((s) => s.word).join(", ")}): giúp bạn phân biệt sắc thái giữa giao tiếp thường ngày, công việc và bài viết học thuật để tránh lặp từ.`,
+    ];
+
+    return {
+      word,
+      posVi,
+      cefr,
+      contextKey,
+      contextLabel: ctxMeta.label,
+      situation: trimmedSit,
+      examples,
+      usageNote,
+      synonyms,
+      explanation,
+    };
   }
 
   function validateAiInput(card, rawSituation) {
@@ -233,7 +645,7 @@ if (sessionUser) {
     if (errMsg) {
       state.ai.validationError = errMsg;
       state.ai.step = "validation_error";
-      state.ai.analysisSummary = null;
+      state.ai.result = null;
       showToast("Vui lòng kiểm tra lại tình huống tùy chọn trước khi chạy AI.", "error");
       renderWorkspace();
       document.getElementById("sf-ai-situation")?.focus();
@@ -250,9 +662,8 @@ if (sessionUser) {
     renderWorkspace();
 
     const targetCardId = String(card.id);
-    const ctxMeta = AI_CONTEXT_META[state.ai.context] || AI_CONTEXT_META.communication;
-    const setMeta = getSetInfo(card.setId);
-    const pos = String(card.partOfSpeech || "noun").toLowerCase();
+    const chosenContext = state.ai.context;
+    const chosenSituation = state.ai.situation;
 
     aiProcessingTimer = setTimeout(() => {
       aiProcessingTimer = null;
@@ -260,14 +671,9 @@ if (sessionUser) {
       const latestCard = latestCards[state.currentIndex];
       if (!latestCard || String(latestCard.id) !== targetCardId) return;
 
-      state.ai.analysisSummary = {
-        word: latestCard.word,
-        posVi: POS_LABEL_VI[pos] || POS_LABEL_VI.vocab,
-        cefr: setMeta?.level || "B1",
-        contextLabel: ctxMeta.label,
-        situation: state.ai.situation.trim(),
-      };
-      state.ai.step = "ready";
+      const generated = generateAiVocabContext(latestCard, chosenContext, chosenSituation);
+      state.ai.result = generated;
+      state.ai.step = "result";
       renderWorkspace();
     }, 520);
   }
@@ -352,7 +758,7 @@ if (sessionUser) {
   function getAiStepIndex() {
     if (state.ai.step === "validation_error") return 2;
     if (state.ai.step === "processing") return 3;
-    if (state.ai.step === "ready") return 4;
+    if (state.ai.step === "result") return 5;
     return 1;
   }
 
@@ -380,29 +786,88 @@ if (sessionUser) {
       .join("");
 
     let dynamicBodyHtml = "";
+
     if (isProcessing) {
       dynamicBodyHtml = `
         <div class="sf-ai-processing" role="status" aria-live="polite">
           <span class="sf-ai-spinner" aria-hidden="true"></span>
           <div>
             <strong>AI đang phân tích từ loại, CEFR và ngữ cảnh...</strong>
-            <p class="text-caption">Đang xử lý từ “${escapeHtml(card.word)}” theo ngữ cảnh đã chọn.</p>
+            <p class="text-caption">Đang tạo 2 câu ví dụ, ghi chú cách dùng và 3 từ đồng nghĩa cho “${escapeHtml(card.word)}”.</p>
           </div>
         </div>
       `;
-    } else if (state.ai.step === "ready" && state.ai.analysisSummary) {
-      const sum = state.ai.analysisSummary;
+    } else if (state.ai.step === "result" && state.ai.result) {
+      const res = state.ai.result;
+      const examplesHtml = res.examples
+        .map(
+          (ex, idx) => `
+          <div class="sf-ai-example-item">
+            <div class="sf-ai-example-copy">
+              <span class="badge badge-teal">Ví dụ ${idx + 1}</span>
+              <p class="text-body">“${escapeHtml(ex)}”</p>
+            </div>
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm sf-ai-speak-ex"
+              data-ai-ex-idx="${idx}"
+              aria-label="Nghe câu ví dụ ${idx + 1}"
+            >
+              🔊 Nghe
+            </button>
+          </div>`
+        )
+        .join("");
+
+      const synonymsHtml = res.synonyms
+        .map(
+          (syn) => `
+          <button
+            type="button"
+            class="sf-ai-syn-pill"
+            data-ai-syn="${escapeHtml(syn.word)}"
+            title="Nhấp để nghe phát âm từ đồng nghĩa"
+          >
+            <strong>${escapeHtml(syn.word)}</strong>
+            <span>${escapeHtml(syn.nuance)}</span>
+          </button>`
+        )
+        .join("");
+
       dynamicBodyHtml = `
-        <div class="sf-ai-block" role="status">
-          <div class="sf-ai-block-title">
-            <span>ĐÃ PHÂN TÍCH NGỮ CẢNH ĐẦU VÀO</span>
-            <span class="badge badge-info">CEFR ${escapeHtml(sum.cefr)} · ${escapeHtml(sum.posVi)}</span>
+        <div class="sf-ai-result-wrap">
+          <div class="sf-ai-block">
+            <div class="sf-ai-block-title">
+              <span>2 CÂU VÍ DỤ THEO NGỮ CẢNH (${escapeHtml(res.contextLabel.toUpperCase())})</span>
+              <span class="badge badge-info">CEFR ${escapeHtml(res.cefr)} · ${escapeHtml(res.posVi)}</span>
+            </div>
+            <div class="sf-ai-examples-list">
+              ${examplesHtml}
+            </div>
           </div>
-          <p class="text-body">
-            Sẵn sàng gợi ý cho từ <strong>${escapeHtml(sum.word)}</strong> trong ngữ cảnh <strong>${escapeHtml(sum.contextLabel)}</strong>${
-              sum.situation ? ` (tình huống: “${escapeHtml(sum.situation)}”)` : ""
-            }.
-          </p>
+
+          <div class="sf-ai-block sf-ai-usage-box">
+            <div class="sf-ai-block-title"><span>CÁCH DÙNG (USAGE NOTE)</span></div>
+            <p class="text-body">${escapeHtml(res.usageNote)}</p>
+          </div>
+
+          <div class="sf-ai-block">
+            <div class="sf-ai-block-title">
+              <span>3 TỪ ĐỒNG NGHĨA GỢI Ý (SYNONYMS — NHẤP ĐỂ NGHE)</span>
+            </div>
+            <div class="sf-ai-syn-grid">
+              ${synonymsHtml}
+            </div>
+          </div>
+
+          <div class="sf-ai-explanation">
+            <div class="sf-ai-block-title">
+              <span>GIẢI THÍCH GỢI Ý CỦA AI (EXPLANATION)</span>
+            </div>
+            <ul class="sf-ai-exp-list">
+              ${res.explanation.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}
+            </ul>
+          </div>
         </div>
       `;
     }
@@ -822,7 +1287,7 @@ if (sessionUser) {
       renderWorkspace();
     });
 
-    // Bind AI-1 Input, Validation & Processing controls
+    // Bind AI-1 Result & Speech controls
     document.getElementById("sf-ai-context-group")?.addEventListener("click", (e) => {
       const btn = e.target.closest("button[data-ai-ctx]");
       if (!btn || state.ai.step === "processing") return;
@@ -852,6 +1317,21 @@ if (sessionUser) {
 
     document.getElementById("sf-ai-generate")?.addEventListener("click", () => {
       runAiAssistant(activeCard);
+    });
+
+    root.querySelectorAll(".sf-ai-speak-ex[data-ai-ex-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.aiExIdx);
+        const sentence = state.ai.result?.examples?.[idx];
+        if (sentence) speakEnglish(sentence, getDefaultSpeechRate());
+      });
+    });
+
+    root.querySelectorAll(".sf-ai-syn-pill[data-ai-syn]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const word = btn.dataset.aiSyn;
+        if (word) speakEnglish(word, getDefaultSpeechRate());
+      });
     });
   }
 
