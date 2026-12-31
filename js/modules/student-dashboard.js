@@ -154,6 +154,8 @@ if (sessionUser) {
     const priorityMeta = AI_PRIORITY_META[priorityKey] || AI_PRIORITY_META.balanced;
     const activeCards = state.flashcards.filter((c) => c.status !== "archived");
     const reviewCards = activeCards.filter((c) => !c.remembered);
+    const rememberedCount = activeCards.length - reviewCards.length;
+    const dailyGoal = getDailyWordGoal();
 
     const setMap = new Map(state.vocabSets.map((s) => [String(s.id), s]));
     const reviewBySet = new Map();
@@ -181,6 +183,10 @@ if (sessionUser) {
       .map((c) => c.word);
 
     const quizMap = new Map(state.quizzes.map((q) => [String(q.id), q]));
+    const sortedByDate = state.quizResults
+      .slice()
+      .sort((a, b) => new Date(b.completedAt || b.createdAt) - new Date(a.completedAt || a.createdAt));
+    const latestQuizResult = sortedByDate[0] || null;
     const lowestQuizResult =
       state.quizResults.length > 0
         ? state.quizResults.reduce((min, cur) =>
@@ -194,6 +200,7 @@ if (sessionUser) {
       null;
     const targetQuizTitle = targetQuizObj ? targetQuizObj.title : "Trắc nghiệm từ vựng tổng hợp";
     const lowestScore = lowestQuizResult ? Number(lowestQuizResult.score).toFixed(1) : null;
+    const latestScore = latestQuizResult ? Number(latestQuizResult.score).toFixed(1) : null;
 
     const [m1, m2, m3] = splitStageMinutes(totalMinutes, priorityMeta.ratios);
 
@@ -245,6 +252,18 @@ if (sessionUser) {
           ]
         : [stageVocab, stageQuiz, stageConsolidate];
 
+    const explanation = [
+      `• Dữ liệu từ vựng thật: Phát hiện ${reviewCards.length} từ đang đánh dấu "Cần ôn" trong tổng số ${activeCards.length} thẻ hoạt động (tập trung ở bộ [${topSetTitle}] — ${topSetCards.length} từ${
+        sampleReviewWords.length > 0 ? `: ${sampleReviewWords.join(", ")}` : ""
+      }) nên AI ưu tiên ôn bộ này trước.`,
+      lowestScore !== null
+        ? `• Dữ liệu Quiz thật: Điểm Quiz gần nhất là ${latestScore}/10 và điểm thấp nhất là ${lowestScore}/10 ở bài [${targetQuizTitle}] — AI dành ${stageQuiz.minutes} phút để ôn lại đúng chuyên đề này.`
+        : `• Dữ liệu Quiz thật: Chưa có lượt làm Quiz nào được lưu nên AI bố trí ${stageQuiz.minutes} phút làm bài [${targetQuizTitle}] để đo năng lực hiện tại.`,
+      `• Phân bổ thời gian (${totalMinutes} phút · Ưu tiên "${priorityMeta.label}"): Chia thành 3 chặng (${orderedStages
+        .map((s) => `${s.minutes}p`)
+        .join(" + ")} = ${totalMinutes}p), đồng bộ với mục tiêu ngày ${rememberedCount}/${dailyGoal} từ.`,
+    ];
+
     return {
       studentId: state.user.id,
       totalMinutes,
@@ -258,6 +277,7 @@ if (sessionUser) {
         sampleWords: sampleReviewWords,
       },
       stages: orderedStages,
+      explanation,
     };
   }
 
@@ -296,7 +316,7 @@ if (sessionUser) {
   function getAiStepNum() {
     if (state.ai.step === "validation_error") return 2;
     if (state.ai.step === "processing") return 3;
-    if (state.ai.step === "result") return 4;
+    if (state.ai.step === "result") return 5;
     return 1;
   }
 
@@ -378,6 +398,15 @@ if (sessionUser) {
 
           <div class="sd-ai-stages-list">
             ${stagesHtml}
+          </div>
+
+          <div class="sf-ai-explanation">
+            <div class="sf-ai-block-title">
+              <span>VÌ SAO AI ĐỀ XUẤT LỘ TRÌNH NÀY (EXPLANATION)</span>
+            </div>
+            <ul class="sf-ai-exp-list">
+              ${res.explanation.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}
+            </ul>
           </div>
         </div>
       `;
