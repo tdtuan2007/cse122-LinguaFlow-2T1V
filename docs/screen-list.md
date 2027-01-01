@@ -11,7 +11,7 @@
 | 02 | `pages/visitor-preview.html` | Khách | Học thử flashcard & quiz mẫu không cần đăng nhập | R | SV1 — Nguyễn Hoàng Tùng | `feature/SV1` | Figma: Xong / Code: Xong | `SV1-02-visitor-preview.mp4` |
 | 03 | `pages/register.html` | Khách | Đăng ký tài khoản SV/GV, chọn cấp độ đầu vào | C | SV1 — Nguyễn Hoàng Tùng | `feature/SV1` | Figma: Xong / Code: Xong | `SV1-03-register.mp4` |
 | 04 | `pages/student-dashboard.html` | Sinh viên | KPI từ đã học, điểm quiz, biểu đồ, Streak & **AI-3 Lộ trình ôn tập cá nhân** | R | SV1 — Nguyễn Hoàng Tùng | `feature/SV1` | Figma: Xong / Code: Xong | `SV1-04-student-dashboard.mp4` |
-| 05 | `pages/student-flashcard.html` | Sinh viên | Flashcard 2 mặt 3D, IPA, phát âm, Ghi nhớ/Cần ôn & **AI-1 Từ vựng ngữ cảnh** | R/U | SV1 — Nguyễn Hoàng Tùng | `feature/SV1` | Figma: Xong / Code: Xong | `SV1-05-student-flashcard.mp4` |
+| 05 | `pages/student-flashcard.html` | Sinh viên | Flashcard 2 mặt 3D, IPA, phát âm, Ghi nhớ / Cần ôn | R/U | SV1 — Nguyễn Hoàng Tùng | `feature/SV1` | Figma: Xong / Code: Xong | `SV1-05-student-flashcard.mp4` |
 | 06 | `pages/student-listening.html` | Sinh viên | Audio waveform, điền từ chỗ trống, bật/tắt Transcript | C/R | SV1 — Nguyễn Hoàng Tùng | `feature/SV1` | Figma: Xong / Code: Xong | `SV1-06-student-listening.mp4` |
 | 07 | `pages/student-quiz.html` | Sinh viên | Trắc nghiệm đếm giờ, chấm ngay & giải thích đáp án | C/R | SV1 — Nguyễn Hoàng Tùng | `feature/SV1` | Figma: Xong / Code: Xong | `SV1-07-student-quiz.mp4` |
 | 08 | `pages/student-submission.html` | Sinh viên | Nộp bài nói/viết theo bài giao, xem điểm & feedback | C/R | SV1 — Nguyễn Hoàng Tùng | `feature/SV1` | Figma: Xong / Code: Xong | `SV1-08-student-submission.mp4` |

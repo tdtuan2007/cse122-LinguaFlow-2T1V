@@ -18,7 +18,7 @@
 
 Hệ thống giúp:
 - **Giảng viên** xây dựng học liệu trực quan (bộ flashcard từ vựng có tự sinh IPA, bài luyện nghe kèm transcript, bộ câu hỏi quiz, bài tập nói/viết), giao bài, nghe file Speaking MP3 thật và chấm phản hồi có trợ lý AI-2 hỗ trợ.
-- **Sinh viên** ôn luyện từ vựng lặp lại bằng Flashcard 3D có trợ lý ngữ cảnh AI-1, luyện nghe chủ động theo cấp độ, làm trắc nghiệm có giải thích tức thì và theo dõi lộ trình ôn tập cá nhân hóa AI-3.
+- **Sinh viên** ôn luyện từ vựng lặp lại bằng Flashcard 3D kèm phiên âm IPA, luyện nghe chủ động theo cấp độ, làm trắc nghiệm có giải thích tức thì và theo dõi lộ trình ôn tập cá nhân hóa AI-3.
 - **Quản trị viên** giám sát số liệu toàn hệ thống qua biểu đồ SVG, quản lý phân quyền/khóa mềm tài khoản và cấu hình danh mục chủ đề, thang CEFR A1–C2 & loại bài luyện.
 
 ---
@@ -29,7 +29,7 @@ Mật khẩu chung cho toàn bộ tài khoản demo: **`123456`**
 
 | Vai trò | Email đăng nhập | Mật khẩu | Trạng thái | Trang đích & Hành vi kiểm thử |
 | :--- | :--- | :---: | :---: | :--- |
-| **Sinh viên (SV)** | `sv@linguaflow.edu.vn` | `123456` | `active` | `pages/student-dashboard.html` (Flashcard + **AI-1**, Nghe, Quiz, Nộp bài, **AI-3**) |
+| **Sinh viên (SV)** | `sv@linguaflow.edu.vn` | `123456` | `active` | `pages/student-dashboard.html` (Flashcard IPA, Nghe, Quiz, Nộp bài, **AI-3**) |
 | **Giảng viên (GV)** | `gv@linguaflow.edu.vn` | `123456` | `active` | `pages/teacher-dashboard.html` (CRUD từ vựng/Nghe/Quiz, Giao bài, Chấm MP3 + **AI-2**) |
 | **Quản trị viên** | `admin@linguaflow.edu.vn` | `123456` | `active` | `pages/admin-dashboard.html` (Thống kê 7 bảng, Khóa mềm User, Cấu hình 6 Chủ đề & CEFR) |
 | **Tài khoản bị khóa** | `locked@linguaflow.edu.vn` | `123456` | `disabled` | Bị chặn đăng nhập ngay tại `pages/login.html` và hiển thị cảnh báo tài khoản bị khóa |
@@ -45,7 +45,7 @@ Mật khẩu chung cho toàn bộ tài khoản demo: **`123456`**
 | Vai trò | Số màn hình | Các tệp giao diện chính | Chức năng chính |
 | :--- | :---: | :--- | :--- |
 | **Khách** | 3 | `index.html`, `visitor-preview.html`, `register.html` | Xem giới thiệu khóa học, cấp độ; luyện thử flashcard/quiz mẫu; đăng ký tài khoản và chọn cấp độ đầu vào. |
-| **Sinh viên** | 5 | `student-dashboard.html`, `student-flashcard.html`, `student-listening.html`, `student-quiz.html`, `student-submission.html` | Theo dõi tiến độ, Streak & **AI-3**; học flashcard 2 mặt & **AI-1**; luyện nghe điền từ + transcript; làm quiz chấm ngay; nộp bài nói/viết và xem phản hồi. |
+| **Sinh viên** | 5 | `student-dashboard.html`, `student-flashcard.html`, `student-listening.html`, `student-quiz.html`, `student-submission.html` | Theo dõi tiến độ, Streak & **AI-3**; học flashcard 2 mặt IPA; luyện nghe điền từ + transcript; làm quiz chấm ngay; nộp bài nói/viết và xem phản hồi. |
 | **Giảng viên** | 5 | `teacher-dashboard.html`, `teacher-vocab-manage.html`, `teacher-content-build.html`, `teacher-assignment.html`, `teacher-grading.html` | Tổng quan lớp học; CRUD chủ đề, bộ từ vựng, flashcard (tự sinh IPA, Archive); dựng bài nghe & quiz; giao bài và theo dõi hạn nộp; chấm điểm MP3 thật, Rubric & **AI-2**. |
 | **Quản trị viên** | 3 | `admin-dashboard.html`, `admin-user-management.html`, `admin-config.html` | Thống kê người dùng/nội dung & nhật ký hệ thống; CRUD & khóa mềm tài khoản (chặn tự khóa mình); cấu hình 6 chủ đề, thang CEFR A1–C2 & 4 loại bài luyện. |
 | **Dùng chung** | 7 | `login.html`, `forgot-password.html`, `profile.html`, `settings.html`, `notifications.html`, `403.html`, `404.html` | Đăng nhập phân luồng, khôi phục mật khẩu mô phỏng, hồ sơ cá nhân theo vai trò, cài đặt Sáng/Tối & cỡ chữ đồng bộ 23 trang, thông báo (Empty State) và trang lỗi 403/404. |
@@ -56,11 +56,10 @@ Mật khẩu chung cho toàn bộ tài khoản demo: **`123456`**
 3. **Trắc nghiệm Quiz kèm giải thích tức thì:** Đếm giờ làm bài, chấm điểm ngay sau khi chọn/nộp, hiển thị giải thích rõ lý do đúng/sai.
 4. **Bảng theo dõi tiến độ trực quan:** Biểu đồ tiến độ từ vựng 7 ngày, biểu đồ SVG điểm quiz theo tuần và chuỗi ngày luyện tập (*streak*).
 
-### 3 Tính năng AI mở rộng đã hoàn thiện (`TASK-14` · JS Rule-Based ở Frontend)
-Cả 3 tính năng đều tuân thủ đầy đủ chuỗi trải nghiệm 7 bước: **`Input → Validation → Processing → Result → Explanation → Accept / Edit / Reject → Save`**:
-1. **AI-1 — Trợ lý Từ vựng theo ngữ cảnh** (`pages/student-flashcard.html` · SV1): Gợi ý câu ví dụ theo ngữ cảnh (Giao tiếp / Học thuật / Công việc), cách dùng, 3 từ đồng nghĩa kèm giải thích và lưu ghi chú trực tiếp vào thẻ.
-2. **AI-2 — Trợ lý Chấm điểm sơ bộ bài Nói/Viết** (`pages/teacher-grading.html` · SV2): Phân tích độ dài, từ khóa chủ đề, lỗi phổ biến và đề xuất điểm tham khảo + nhận xét Rubric để giảng viên xác nhận/chỉnh sửa trước khi công bố.
-3. **AI-3 — Lộ trình ôn tập cá nhân hóa** (`pages/student-dashboard.html` · SV1): Đọc dữ liệu thật từ danh sách từ *Cần ôn* (`flashcards`) và điểm Quiz (`quizResults`) để đề xuất bộ flashcard & kế hoạch 3 chặng ôn tập trong ngày, lưu vào `LocalStorage`.
+### 2 Tính năng AI mở rộng đã hoàn thiện (`TASK-14` · JS Rule-Based ở Frontend)
+Cả 2 tính năng đều tuân thủ đầy đủ chuỗi trải nghiệm 7 bước: **`Input → Validation → Processing → Result → Explanation → Accept / Edit / Reject → Save`**:
+1. **AI-2 — Trợ lý Chấm điểm sơ bộ bài Nói/Viết** (`pages/teacher-grading.html` · SV2): Phân tích độ dài, từ khóa chủ đề, lỗi phổ biến và đề xuất điểm tham khảo + nhận xét Rubric để giảng viên xác nhận/chỉnh sửa trước khi công bố.
+2. **AI-3 — Lộ trình ôn tập cá nhân hóa** (`pages/student-dashboard.html` · SV1): Đọc dữ liệu thật từ danh sách từ *Cần ôn* (`flashcards`) và điểm Quiz (`quizResults`) để đề xuất bộ flashcard & kế hoạch 3 chặng ôn tập trong ngày, lưu vào `LocalStorage`.
 
 ---
 
@@ -138,4 +137,4 @@ python -m http.server 5500 --bind 127.0.0.1
 | :---: | :--- | :---: | :--- | :---: | :--- |
 | 1 | **Trịnh Đình Tuấn** | `2551271232` | Nhóm trưởng (SV3 — Admin, Dùng chung & UI Kit) | `feature/SV3` | [@tdtuan2007](https://github.com/tdtuan2007) |
 | 2 | **Nguyễn Đình Vũ** | `2551271240` | Thành viên (SV2 — Auth, Giảng viên, Mock API & AI-2) | `feature/SV2` | [@gegedq](https://github.com/gegedq) |
-| 3 | **Nguyễn Hoàng Tùng** | `2551271233` | Thành viên (SV1 — Khách, Sinh viên, Responsive & AI-1/AI-3) | `feature/SV1` | [@HoangTung24](https://github.com/HoangTung24) |
+| 3 | **Nguyễn Hoàng Tùng** | `2551271233` | Thành viên (SV1 — Khách, Sinh viên, Responsive & AI-3) | `feature/SV1` | [@HoangTung24](https://github.com/HoangTung24) |

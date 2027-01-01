@@ -2583,7 +2583,7 @@ summary:focus-visible,
 
 
 /* ==========================================================================
-   TASK-14: AI-1 Contextual Vocabulary Assistant (pages/student-flashcard.html)
+   TASK-14: Shared AI Panel Primitives (used by AI-3 Personal Study Roadmap)
    SV1 — Nguyễn Hoàng Tùng (2551271233)
    ========================================================================== */
 
@@ -2641,22 +2641,6 @@ summary:focus-visible,
   gap: 12px;
 }
 
-.sf-ai-situation-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.sf-ai-input-col {
-  flex: 1;
-  min-width: 0;
-}
-
-.sf-ai-run-btn {
-  margin-top: 25px;
-  flex-shrink: 0;
-}
-
 .sf-ai-processing {
   display: flex;
   align-items: center;
@@ -2709,88 +2693,9 @@ summary:focus-visible,
   color: var(--color-primary);
 }
 
-.sf-ai-examples-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.sf-ai-example-item {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border);
-}
-
-.sf-ai-example-copy {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
-}
-
-.sf-ai-example-copy p {
-  font-weight: 600;
-  color: var(--color-ink);
-  word-break: break-word;
-}
-
-.sf-ai-speak-ex {
-  flex-shrink: 0;
-}
-
 .sf-ai-usage-box {
   background: var(--color-primary-bg);
   border-color: var(--color-border-strong);
-}
-
-.sf-ai-syn-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.sf-ai-syn-pill {
-  text-align: left;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-subtle);
-  cursor: pointer;
-  font-family: inherit;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  transition: border-color var(--transition), background var(--transition), transform var(--transition);
-}
-
-.sf-ai-syn-pill:hover {
-  border-color: var(--color-primary);
-  background: var(--color-primary-bg);
-  transform: translateY(-1px);
-}
-
-.sf-ai-syn-pill:focus-visible {
-  outline: 2.5px solid var(--color-primary);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.24);
-}
-
-.sf-ai-syn-pill strong {
-  font-size: 13.5px;
-  font-weight: 800;
-  color: var(--color-ink);
-}
-
-.sf-ai-syn-pill span {
-  font-size: 11.5px;
-  line-height: 1.4;
-  color: var(--color-text-muted);
 }
 
 .sf-ai-explanation {
@@ -2857,7 +2762,7 @@ summary:focus-visible,
   border: 1px solid rgba(22, 163, 74, 0.35);
 }
 
-/* AI-1 Dark Mode Polish */
+/* Shared AI Panel Dark Mode Polish */
 [data-theme="dark"] .sf-ai-card {
   background: linear-gradient(180deg, var(--color-surface) 0%, rgba(15, 52, 51, 0.65) 100%);
   border-color: #2d6f72;
@@ -2887,8 +2792,6 @@ summary:focus-visible,
 }
 
 [data-theme="dark"] .sf-ai-block,
-[data-theme="dark"] .sf-ai-example-item,
-[data-theme="dark"] .sf-ai-syn-pill,
 [data-theme="dark"] .sf-ai-edit-box,
 [data-theme="dark"] .sf-ai-status-box.is-rejected {
   border-color: #2a6668;
@@ -2910,42 +2813,18 @@ summary:focus-visible,
   border-color: rgba(134, 239, 172, 0.4);
 }
 
-/* AI-1 Responsive Breakpoints (Tablet 768px & Mobile 375px) */
+/* Shared AI Panel Responsive Breakpoints (Tablet 768px & Mobile 375px) */
 @media (max-width: 768px) {
-  .sf-ai-situation-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .sf-ai-run-btn {
-    margin-top: 0;
-    width: 100%;
-  }
-
-  .sf-ai-syn-grid {
-    grid-template-columns: 1fr;
-  }
-
   #student-flashcard-root {
     padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
   }
 }
 
 @media (max-width: 480px) {
-  .sf-ai-example-item {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .sf-ai-speak-ex,
   .sf-ai-action-row .btn,
   .sf-ai-status-box .btn {
     min-height: 44px;
     width: 100%;
-  }
-
-  .sf-ai-syn-pill {
-    min-height: 44px;
   }
 }
 

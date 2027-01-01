@@ -248,7 +248,7 @@ if (sessionUser) {
       goal:
         reviewCards.length > 0
           ? `Lật 3D & nghe phát âm IPA cho ${reviewCards.length} từ đang đánh dấu Cần ôn (ưu tiên bộ "${topSetTitle}": ${sampleReviewWords.join(", ")}).`
-          : `Ôn củng cố nhanh bộ "${topSetTitle}" (${topSetLevel}) và dùng AI-1 tạo thêm câu ví dụ ngữ cảnh.`,
+          : `Ôn củng cố nhanh bộ "${topSetTitle}" (${topSetLevel}) và luyện phát âm IPA kèm câu ví dụ ngữ cảnh.`,
       href: "student-flashcard.html",
       ctaLabel: "Mở Flashcard →",
       badgeText: reviewCards.length > 0 ? `${reviewCards.length} từ Cần ôn` : "Củng cố IPA",
